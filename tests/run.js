@@ -66,6 +66,8 @@ const api = load([
   "addInterval",
   "subtractInterval",
   "formatDate",
+  "parseObsidianLink",
+  "getCoverRealPath",
 ]);
 
 const tests = [];
@@ -623,6 +625,66 @@ test("groups records by the day of their date field", () => {
   assert.deepEqual(
     grouped["2024-03-17"].map((record) => record.id),
     ["a.md", "b.md"]
+  );
+});
+
+/*
+ * The gallery.
+ */
+
+test("reads the target of the link a cover field holds", () => {
+  assert.strictEqual(api.parseObsidianLink("Untitled"), null);
+
+  assert.deepEqual(api.parseObsidianLink("[[Untitled]]"), {
+    linkText: "Untitled",
+    displayName: "",
+  });
+
+  assert.deepEqual(api.parseObsidianLink("![[Untitled|Foo]]"), {
+    linkText: "Untitled",
+    displayName: "Foo",
+  });
+
+  assert.deepEqual(api.parseObsidianLink("![](obsidian-icon.png)"), {
+    linkText: "obsidian-icon.png",
+    displayName: "",
+  });
+
+  assert.deepEqual(api.parseObsidianLink("[a cover](obsidian-icon.png)"), {
+    linkText: "obsidian-icon.png",
+    displayName: "a cover",
+  });
+});
+
+test("resolves a cover to an image in the vault, a url, or nothing", () => {
+  const app = {
+    metadataCache: {
+      getFirstLinkpathDest: (linkText) =>
+        linkText === "cover.png"
+          ? { extension: "png", path: "images/cover.png" }
+          : linkText === "notes.md"
+          ? { extension: "md", path: "notes.md" }
+          : null,
+    },
+    vault: { getResourcePath: (file) => `app://local/${file.path}` },
+  };
+
+  const cover = { name: "cover", type: "string" };
+  const resolve = (value) =>
+    api.getCoverRealPath(app, { id: "a.md", values: { cover: value } }, cover);
+
+  assert.strictEqual(resolve("[[cover.png]]"), "app://local/images/cover.png");
+  assert.strictEqual(resolve("cover.png"), "app://local/images/cover.png");
+  assert.strictEqual(
+    resolve("https://example.com/a.png"),
+    "https://example.com/a.png"
+  );
+  assert.strictEqual(resolve("notes.md"), null);
+  assert.strictEqual(resolve("missing.png"), null);
+  assert.strictEqual(resolve(""), null);
+  assert.strictEqual(
+    api.getCoverRealPath(app, { id: "a.md", values: {} }, undefined),
+    null
   );
 });
 

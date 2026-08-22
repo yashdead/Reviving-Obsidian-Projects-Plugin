@@ -18,6 +18,7 @@ class ProjectsPlugin extends obsidian.Plugin {
     this.registry.register(TableView);
     this.registry.register(BoardView);
     this.registry.register(CalendarView);
+    this.registry.register(GalleryView);
 
     this.registerView(
       PROJECTS_VIEW_TYPE,
