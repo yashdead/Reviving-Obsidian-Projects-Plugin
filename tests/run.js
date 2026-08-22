@@ -57,6 +57,8 @@ const api = load([
   "TagDataSource",
   "migrateSettings",
   "DEFAULT_PREFERENCES",
+  "getBoardColumns",
+  "NO_STATUS",
 ]);
 
 const tests = [];
@@ -424,6 +426,125 @@ test("reads the settings of a real vault", () => {
 test("refuses settings from an unknown version", () => {
   assert.throws(() => api.migrateSettings({ version: 99 }));
   assert.throws(() => api.migrateSettings({ projects: [] }));
+});
+
+/*
+ * The columns of the board.
+ */
+
+const boardRecords = [
+  { id: "a.md", values: { status: "Doing", weight: 1 } },
+  { id: "b.md", values: { status: "Backlog" } },
+  { id: "c.md", values: {} },
+  { id: "d.md", values: { status: "Doing", weight: 0 } },
+];
+
+const statusField = {
+  name: "status",
+  type: "string",
+  typeConfig: { options: ["Backlog", "Doing"] },
+};
+
+test("groups records into columns and keeps records without a value apart", () => {
+  const columns = api.getBoardColumns(boardRecords, {}, statusField);
+
+  assert.deepEqual(
+    columns.map((column) => [column.id, column.records.map((r) => r.id)]),
+    [
+      [api.NO_STATUS, ["c.md"]],
+      ["Backlog", ["b.md"]],
+      ["Doing", ["a.md", "d.md"]],
+    ]
+  );
+});
+
+test("keeps configured columns that hold no records", () => {
+  const field = {
+    name: "status",
+    type: "string",
+    typeConfig: { options: ["Backlog", "Doing", "Done"] },
+  };
+
+  const columns = api.getBoardColumns(boardRecords, {}, field);
+
+  const done = columns.find((column) => column.id === "Done");
+
+  assert.ok(done);
+  assert.deepEqual(done.records, []);
+  assert.strictEqual(done.pinned, true);
+});
+
+test("orders columns by their stored weight", () => {
+  const columns = api.getBoardColumns(
+    boardRecords,
+    { Doing: { weight: 1 }, Backlog: { weight: 2 } },
+    statusField
+  );
+
+  assert.deepEqual(
+    columns.map((column) => column.id),
+    [api.NO_STATUS, "Doing", "Backlog"]
+  );
+});
+
+test("orders cards by the stored order, and by the order sync field", () => {
+  const stored = api.getBoardColumns(
+    boardRecords,
+    { Doing: { records: ["a.md", "d.md"] } },
+    statusField,
+    undefined,
+    true
+  );
+
+  assert.deepEqual(
+    stored.find((column) => column.id === "Doing").records.map((r) => r.id),
+    ["a.md", "d.md"]
+  );
+
+  const synced = api.getBoardColumns(
+    boardRecords,
+    { Doing: { records: ["a.md", "d.md"] } },
+    statusField,
+    { name: "weight", type: "number" },
+    true
+  );
+
+  assert.deepEqual(
+    synced.find((column) => column.id === "Doing").records.map((r) => r.id),
+    ["d.md", "a.md"]
+  );
+});
+
+test("leaves the order of the cards alone when a sort is active", () => {
+  const columns = api.getBoardColumns(
+    boardRecords,
+    { Doing: { records: ["d.md", "a.md"] } },
+    statusField,
+    undefined,
+    false
+  );
+
+  assert.deepEqual(
+    columns.find((column) => column.id === "Doing").records.map((r) => r.id),
+    ["a.md", "d.md"]
+  );
+});
+
+test("collapses the columns the view says are collapsed", () => {
+  const columns = api.getBoardColumns(
+    boardRecords,
+    { Backlog: { collapse: true } },
+    statusField
+  );
+
+  assert.strictEqual(
+    columns.find((column) => column.id === "Backlog").collapse,
+    true
+  );
+  assert.strictEqual(
+    columns.find((column) => column.id === "Doing").collapse,
+    false
+  );
 });
 
 /*

@@ -15,9 +15,12 @@ an existing vault keeps its projects, views, filters, sorts and colors.
 - Filters, sorting and color rules per view.
 - The table view: typed cells, editing, column and row ordering, resizing,
   hiding and pinning columns, adding and removing fields and notes.
+- The board view: grouping by a field, dragging cards between and inside
+  columns, adding, renaming, pinning, collapsing and deleting columns,
+  checkboxes, custom card headers and the order sync field.
 - Creating notes from templates, and project/view management from the toolbar.
 
-Board, calendar, gallery and the tech tree view are being added one at a time.
+Calendar, gallery and the tech tree view are being added one at a time.
 
 ## Layout
 
@@ -28,6 +31,7 @@ src/data/                fields, records, data frames, file system, data sources
 src/settings/            settings shape, migrations, settings store
 src/app/                 the view that hosts a project: toolbar, dialogs, wiring
 src/views/table/         the table view
+src/views/board/         the board view
 tests/run.js             tests for the parts that don't need Obsidian
 ```
 
