@@ -7486,6 +7486,809 @@ class BoardView extends ProjectView {
 }
 
 /* ========================================================================
+ * src/views/calendar/calendar.js
+ * ======================================================================== */
+
+/*
+ * The dates a calendar shows.
+ *
+ * The original view did this with Day.js; here it is done with the built-in
+ * Date, always in the local time zone. Everything in this file is a plain
+ * function of its arguments, so it can be tested without Obsidian.
+ */
+
+/** The intervals the calendar can show, in the order of the dropdown. */
+const CALENDAR_INTERVALS = ["month", "2weeks", "week", "3days", "day"];
+
+const CALENDAR_INTERVAL_LABELS = {
+  month: "Month",
+  "2weeks": "2 weeks",
+  week: "Week",
+  "3days": "3 days",
+  day: "Day",
+};
+
+function isCalendarInterval(value) {
+  return CALENDAR_INTERVALS.includes(value);
+}
+
+/** Midnight of the day a date falls on. */
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addDays(date, days) {
+  const result = new Date(date.getTime());
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+/**
+ * Moves a date by a number of months, keeping it inside the month it lands in:
+ * a month after January 31st is the end of February, not the start of March.
+ */
+function addMonths(date, months) {
+  const result = new Date(date.getFullYear(), date.getMonth() + months, 1);
+
+  result.setDate(Math.min(date.getDate(), endOfMonth(result).getDate()));
+
+  return result;
+}
+
+function startOfMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function endOfMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+}
+
+/** The first day of the week a date falls in, given which day starts a week. */
+function startOfWeek(date, firstDayOfWeek) {
+  return addDays(date, -((7 + date.getDay() - firstDayOfWeek) % 7));
+}
+
+/** The last day of the week a date falls in. */
+function endOfWeek(date, firstDayOfWeek) {
+  return addDays(date, (firstDayOfWeek + 6 - date.getDay()) % 7);
+}
+
+/** Whether two dates fall on the same day. */
+function isSameDay(left, right) {
+  return startOfDay(left).getTime() === startOfDay(right).getTime();
+}
+
+/** The number of whole days between two dates. */
+function daysBetween(from, to) {
+  return Math.round(
+    (startOfDay(to).getTime() - startOfDay(from).getTime()) / 86400000
+  );
+}
+
+/** Moves the anchor date one interval forward. */
+function addInterval(date, interval) {
+  switch (interval) {
+    case "month":
+      return addMonths(date, 1);
+    case "2weeks":
+      return addDays(date, 14);
+    case "week":
+      return addDays(date, 7);
+    default:
+      return addDays(date, 1);
+  }
+}
+
+/** Moves the anchor date one interval back. */
+function subtractInterval(date, interval) {
+  switch (interval) {
+    case "month":
+      return addMonths(date, -1);
+    case "2weeks":
+      return addDays(date, -14);
+    case "week":
+      return addDays(date, -7);
+    default:
+      return addDays(date, -1);
+  }
+}
+
+/**
+ * The first and the last day the calendar shows for an anchor date. A month is
+ * padded to whole weeks, so that its first and last week are complete.
+ *
+ * @returns {[Date, Date]}
+ */
+function computeDateInterval(anchor, interval, firstDayOfWeek) {
+  switch (interval) {
+    case "month":
+      return [
+        startOfWeek(startOfMonth(anchor), firstDayOfWeek),
+        endOfWeek(endOfMonth(anchor), firstDayOfWeek),
+      ];
+    case "2weeks":
+      return [
+        startOfWeek(anchor, firstDayOfWeek),
+        addDays(endOfWeek(anchor, firstDayOfWeek), 7),
+      ];
+    case "week":
+      return [
+        startOfWeek(anchor, firstDayOfWeek),
+        endOfWeek(anchor, firstDayOfWeek),
+      ];
+    case "3days":
+      return [startOfDay(anchor), addDays(startOfDay(anchor), 2)];
+    default:
+      return [startOfDay(anchor), startOfDay(anchor)];
+  }
+}
+
+/** Every day of an interval, in order. */
+function generateDates(dateInterval) {
+  const dates = [];
+  const days = daysBetween(dateInterval[0], dateInterval[1]);
+
+  for (let offset = 0; offset <= days; offset++) {
+    dates.push(addDays(dateInterval[0], offset));
+  }
+
+  return dates;
+}
+
+/** Splits the days of an interval into rows of a given length. */
+function chunkDates(dates, chunks) {
+  const rows = [];
+
+  for (let index = 0; index < dates.length; index += chunks) {
+    rows.push(dates.slice(index, index + chunks));
+  }
+
+  return rows;
+}
+
+/**
+ * Groups the records of a project by the day of one of their date fields, keyed
+ * by `2024-03-17`. Records without a date are left out.
+ */
+function groupRecordsByDate(records, fieldName) {
+  const groups = {};
+
+  records.forEach((record) => {
+    const value = record.values[fieldName];
+
+    if (!isDate(value)) {
+      return;
+    }
+
+    const key = formatDate(value);
+
+    if (!groups[key]) {
+      groups[key] = [];
+    }
+
+    groups[key].push(record);
+  });
+
+  return groups;
+}
+
+/**
+ * The heading above the calendar: a single date, a range within one year, or a
+ * range that spans years.
+ */
+function generateTitle(dateInterval) {
+  const [from, to] = dateInterval;
+
+  if (isSameDay(from, to)) {
+    return from.toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+
+  if (from.getFullYear() === to.getFullYear()) {
+    const options = { month: "short", day: "numeric" };
+
+    return (
+      from.toLocaleDateString(undefined, options) +
+      " – " +
+      to.toLocaleDateString(undefined, options) +
+      ", " +
+      from.getFullYear()
+    );
+  }
+
+  const options = { year: "numeric", month: "short", day: "numeric" };
+
+  return (
+    from.toLocaleDateString(undefined, options) +
+    " – " +
+    to.toLocaleDateString(undefined, options)
+  );
+}
+
+/** The short name of a weekday, e.g. "Mon". */
+function weekdayName(date) {
+  return date.toLocaleDateString(undefined, { weekday: "short" });
+}
+
+/** Whether a date falls on a Saturday or a Sunday. */
+function isWeekend(date) {
+  return date.getDay() === 0 || date.getDay() === 6;
+}
+
+/**
+ * Which day a week starts on, as a number where Sunday is 0. The "default"
+ * preference asks the locale, which not every environment knows about.
+ */
+function getFirstDayOfWeek(preference) {
+  if (preference === "sunday") {
+    return 0;
+  }
+
+  if (preference === "monday") {
+    return 1;
+  }
+
+  const language =
+    (typeof localStorage !== "undefined" && localStorage.getItem("language")) ||
+    (typeof navigator !== "undefined" && navigator.language) ||
+    "en";
+
+  try {
+    const locale = new Intl.Locale(language);
+    const weekInfo =
+      locale.weekInfo ||
+      (typeof locale.getWeekInfo === "function" ? locale.getWeekInfo() : null);
+
+    // Locales count from Monday as 1 through Sunday as 7.
+    if (weekInfo && weekInfo.firstDay) {
+      return weekInfo.firstDay % 7;
+    }
+  } catch (error) {
+    return 0;
+  }
+
+  return 0;
+}
+
+/* ========================================================================
+ * src/views/calendar/calendarGrid.js
+ * ======================================================================== */
+
+/*
+ * The calendar itself: a header naming the weekdays, and below it one row per
+ * week of days holding the notes of that day.
+ *
+ * A note is moved to another day by dragging it there, using the drag and drop
+ * events of the browser rather than the drag and drop library the original
+ * used. As on the board, the grid only draws what it is given and reports what
+ * the user did.
+ */
+
+class CalendarGrid {
+  /**
+   * @param {HTMLElement} containerEl
+   * @param {object} handlers - Everything the calendar reports:
+   *   onRecordClick(record)
+   *   onRecordCheck(record, checked)
+   *   onRecordDrop(date, record)
+   *   onRecordAdd(date)
+   */
+  constructor(containerEl, handlers) {
+    this.containerEl = containerEl;
+    this.handlers = handlers;
+
+    this.dragRecord = null;
+
+    this.rootEl = el("div", { cls: "projects--calendar", parent: containerEl });
+  }
+
+  /**
+   * Draws the calendar.
+   *
+   * @param {object} props
+   *   weeks: rows of days, each day a Date,
+   *   groupedRecords: the records of each day, keyed by `2024-03-17`,
+   *   checkField: name of the boolean field shown as a checkbox, or null,
+   *   readonly, linkBehavior, context,
+   *   getRecordColor(record)
+   */
+  render(props) {
+    this.props = props;
+
+    const rootEl = empty(this.rootEl);
+    const weeks = props.weeks;
+    const columns = weeks.length ? weeks[0].length : 0;
+
+    rootEl.appendChild(this.renderWeekHeader(weeks.length ? weeks[0] : []));
+
+    weeks.forEach((week) => {
+      const weekEl = el("div", {
+        cls: "projects--calendar--week",
+        style: { height: `${100 / weeks.length}%` },
+        parent: rootEl,
+      });
+
+      week.forEach((date) => {
+        weekEl.appendChild(this.renderDay(date, 100 / columns));
+      });
+    });
+  }
+
+  renderWeekHeader(week) {
+    const headerEl = el("div", { cls: "projects--calendar--week-header" });
+
+    week.forEach((date) => {
+      el("div", {
+        cls: [
+          "projects--calendar--weekday",
+          isWeekend(date) ? "weekend" : null,
+        ],
+        text: weekdayName(date),
+        style: { width: `${100 / week.length}%` },
+        parent: headerEl,
+      });
+    });
+
+    return headerEl;
+  }
+
+  /*
+   * Days.
+   */
+
+  renderDay(date, width) {
+    const dayEl = el("div", {
+      cls: ["projects--calendar--day", isWeekend(date) ? "weekend" : null],
+      style: { width: `${width}%` },
+      on: {
+        dblclick: () => this.handlers.onRecordAdd(date),
+        contextmenu: (event) => this.showDayMenu(event, date),
+      },
+    });
+
+    el("span", {
+      cls: [
+        "projects--calendar--date",
+        isSameDay(date, new Date()) ? "today" : null,
+      ],
+      text: String(date.getDate()),
+      parent: dayEl,
+    });
+
+    const eventsEl = el("div", {
+      cls: "projects--calendar--events",
+      parent: dayEl,
+    });
+
+    (this.props.groupedRecords[formatDate(date)] || []).forEach((record) => {
+      eventsEl.appendChild(this.renderEvent(record));
+    });
+
+    this.registerDayDrop(dayEl, date);
+
+    return dayEl;
+  }
+
+  showDayMenu(event, date) {
+    if (this.props.readonly) {
+      return;
+    }
+
+    new obsidian.Menu()
+      .addItem((item) =>
+        item
+          .setTitle("New note")
+          .setIcon("file-plus")
+          .onClick(() => this.handlers.onRecordAdd(date))
+      )
+      .showAtMouseEvent(event);
+  }
+
+  /** Dropping a note on a day moves it to that day. */
+  registerDayDrop(dayEl, date) {
+    dayEl.addEventListener("dragover", (event) => {
+      if (!this.dragRecord) {
+        return;
+      }
+
+      event.preventDefault();
+      dayEl.classList.add("is-drop-target");
+    });
+
+    dayEl.addEventListener("dragleave", () => {
+      dayEl.classList.remove("is-drop-target");
+    });
+
+    dayEl.addEventListener("drop", (event) => {
+      if (!this.dragRecord) {
+        return;
+      }
+
+      event.preventDefault();
+      dayEl.classList.remove("is-drop-target");
+
+      const record = this.dragRecord;
+      this.dragRecord = null;
+
+      this.handlers.onRecordDrop(date, record);
+    });
+  }
+
+  /*
+   * The notes of a day.
+   */
+
+  renderEvent(record) {
+    const eventEl = el("div", {
+      cls: "projects--calendar--event",
+      attr: { draggable: !this.props.readonly },
+    });
+
+    const color = this.props.getRecordColor(record);
+
+    if (color) {
+      el("span", {
+        cls: "projects--calendar--event-color",
+        style: { "background-color": color },
+        parent: eventEl,
+      });
+    }
+
+    this.renderCheckbox(eventEl, record);
+
+    const titleEl = el("span", {
+      cls: "projects--calendar--event-title",
+      parent: eventEl,
+    });
+
+    renderCardTitle(titleEl, record, {
+      app: this.props.context.app,
+      linkBehavior: this.props.linkBehavior,
+      onEdit: (entry) => this.handlers.onRecordClick(entry),
+    });
+
+    eventEl.addEventListener("dragstart", (event) => {
+      this.dragRecord = record;
+      event.dataTransfer.effectAllowed = "move";
+      // Firefox needs the drag to carry something to start at all.
+      event.dataTransfer.setData("text/plain", record.id);
+    });
+
+    eventEl.addEventListener("dragend", () => {
+      this.dragRecord = null;
+    });
+
+    return eventEl;
+  }
+
+  /**
+   * The checkbox of a note. A note that doesn't have the configured field yet
+   * only shows one while the pointer is over it, the way the original did.
+   */
+  renderCheckbox(eventEl, record) {
+    const field = this.props.checkField;
+
+    if (!field) {
+      return;
+    }
+
+    const value = record.values[field];
+
+    if (!isBoolean(value) && !isEmptyValue(value)) {
+      return;
+    }
+
+    const checkbox = el("input", {
+      cls: [
+        "projects--calendar--event-checkbox",
+        isEmptyValue(value) ? "projects--on-hover" : null,
+      ],
+      attr: { type: "checkbox", checked: value === true },
+      on: {
+        click: (event) => event.stopPropagation(),
+        change: (event) =>
+          this.handlers.onRecordCheck(record, event.currentTarget.checked),
+      },
+      parent: eventEl,
+    });
+
+    checkbox.checked = value === true;
+  }
+}
+
+/* ========================================================================
+ * src/views/calendar/calendarView.js
+ * ======================================================================== */
+
+/*
+ * The calendar view.
+ *
+ * Wires the calendar to the project: it keeps the date the calendar is anchored
+ * to, groups the records by day, saves the settings of the view, and turns what
+ * the user did into changes to the notes. Dragging a note to another day writes
+ * that day to its date field, keeping the time of day it had.
+ */
+
+class CalendarView extends ProjectView {
+  getViewType() {
+    return "calendar";
+  }
+
+  getDisplayName() {
+    return "Calendar";
+  }
+
+  getIcon() {
+    return "calendar";
+  }
+
+  async onOpen(props) {
+    this.props = props;
+    this.config = props.config || {};
+    this.anchorDate = new Date();
+
+    const containerEl = empty(props.contentEl);
+    containerEl.classList.add("projects--calendar-view");
+
+    this.optionsEl = el("div", {
+      cls: "projects--calendar-options",
+      parent: containerEl,
+    });
+
+    this.contentEl = el("div", {
+      cls: "projects--calendar-content",
+      parent: containerEl,
+    });
+
+    this.grid = new CalendarGrid(this.contentEl, this.gridHandlers());
+  }
+
+  async onData(result) {
+    this.frame = result.data;
+    this.fields = this.frame.fields;
+
+    this.render();
+  }
+
+  /** Draws the options bar and the calendar for the current anchor date. */
+  render() {
+    if (!this.frame) {
+      return;
+    }
+
+    this.dateFields = getFieldsByType(this.fields, DataFieldType.Date);
+
+    this.dateField =
+      this.dateFields.find((field) => field.name === this.config.dateField) ||
+      this.dateFields[0];
+
+    this.interval = isCalendarInterval(this.config.interval)
+      ? this.config.interval
+      : "week";
+
+    const firstDayOfWeek = getFirstDayOfWeek(
+      (this.props.preferences.locale || {}).firstDayOfWeek
+    );
+
+    const dateInterval = computeDateInterval(
+      this.anchorDate,
+      this.interval,
+      firstDayOfWeek
+    );
+
+    const dates = generateDates(dateInterval);
+
+    this.grid.render({
+      weeks: chunkDates(dates, Math.min(dates.length, 7)),
+      groupedRecords: this.dateField
+        ? groupRecordsByDate(this.frame.records, this.dateField.name)
+        : {},
+      checkField: getFieldByName(this.fields, this.config.checkField)
+        ? this.config.checkField
+        : null,
+      readonly: this.props.readonly,
+      linkBehavior: (this.props.preferences || {}).linkBehavior,
+      getRecordColor: (record) => this.props.getRecordColor(record),
+      context: {
+        app: this.props.app,
+        component: this.props.component,
+        clockFormat: (this.props.preferences.locale || {}).clockFormat,
+      },
+    });
+
+    this.renderOptions(generateTitle(dateInterval));
+  }
+
+  /*
+   * The options bar above the calendar.
+   */
+
+  renderOptions(title) {
+    const optionsEl = empty(this.optionsEl);
+
+    const navigationEl = el("div", {
+      cls: "projects--calendar-navigation",
+      parent: optionsEl,
+    });
+
+    navigationEl.appendChild(
+      iconButton("chevron-left", "Previous", () =>
+        this.moveAnchor(subtractInterval(this.anchorDate, this.interval))
+      )
+    );
+
+    navigationEl.appendChild(
+      textButton("Today", () => this.moveAnchor(new Date()))
+    );
+
+    navigationEl.appendChild(
+      iconButton("chevron-right", "Next", () =>
+        this.moveAnchor(addInterval(this.anchorDate, this.interval))
+      )
+    );
+
+    el("h2", { cls: "projects--calendar-title", text: title, parent: optionsEl });
+
+    const rightEl = el("div", {
+      cls: "projects--calendar-options--right",
+      parent: optionsEl,
+    });
+
+    rightEl.appendChild(
+      this.fieldSelect("Date", this.dateFields, this.config.dateField, (name) =>
+        this.updateConfig("dateField", name || null)
+      )
+    );
+
+    rightEl.appendChild(
+      this.fieldSelect(
+        "Check",
+        getFieldsByType(this.fields, DataFieldType.Boolean),
+        this.config.checkField,
+        (name) => this.updateConfig("checkField", name || null)
+      )
+    );
+
+    rightEl.appendChild(
+      select(
+        CALENDAR_INTERVALS.map((interval) => ({
+          label: CALENDAR_INTERVAL_LABELS[interval],
+          value: interval,
+        })),
+        this.interval,
+        (interval) => this.updateConfig("interval", interval)
+      )
+    );
+  }
+
+  /** A labelled dropdown of field names, with an empty option. */
+  fieldSelect(label, fields, value, onChange) {
+    const wrapperEl = el("label", { cls: "projects--calendar-option" });
+
+    el("span", { text: label, parent: wrapperEl });
+
+    const options = [{ label: "None", value: "" }].concat(
+      fields.map((field) => ({ label: field.name, value: field.name }))
+    );
+
+    wrapperEl.appendChild(select(options, value || "", onChange));
+
+    return wrapperEl;
+  }
+
+  moveAnchor(date) {
+    this.anchorDate = date;
+    this.render();
+  }
+
+  /*
+   * Saving the settings of this view.
+   */
+
+  updateConfig(key, value) {
+    const config = Object.assign({}, this.config);
+
+    if (value === null || value === undefined) {
+      delete config[key];
+    } else {
+      config[key] = value;
+    }
+
+    this.config = config;
+    this.props.saveConfig(config);
+
+    // The settings come back through onData, but the calendar is redrawn right
+    // away so that the dropdowns don't lag behind what was picked.
+    this.render();
+  }
+
+  /*
+   * What the calendar reports.
+   */
+
+  gridHandlers() {
+    return {
+      onRecordClick: (record) => {
+        new EditNoteModal(this.props.app, this.fields, record, (updated) =>
+          this.props.viewApi.updateRecord(updated, this.fields)
+        ).open();
+      },
+
+      onRecordCheck: (record, checked) => {
+        this.props.viewApi.updateRecord(
+          updateRecordValues(record, { [this.config.checkField]: checked }),
+          this.fields
+        );
+      },
+
+      onRecordDrop: (date, record) => this.moveRecord(date, record),
+
+      onRecordAdd: (date) => {
+        if (!this.dateField) {
+          new obsidian.Notice("Select a date field to create calendar events.");
+          return;
+        }
+
+        if (this.props.readonly) {
+          new obsidian.Notice(
+            "Can't create calendar events in read-only projects."
+          );
+          return;
+        }
+
+        new CreateNoteModal(
+          this.props.app,
+          this.props.project,
+          (name, templatePath) =>
+            this.props.viewApi.addRecord(
+              createDataRecord(name, this.props.project, {
+                [this.dateField.name]: date,
+              }),
+              this.fields,
+              templatePath
+            )
+        ).open();
+      },
+    };
+  }
+
+  /**
+   * Moves a note to another day, keeping the time of day it had. The value is
+   * written with a time only when the field is configured to have one.
+   */
+  moveRecord(date, record) {
+    if (!this.dateField) {
+      return;
+    }
+
+    const current = record.values[this.dateField.name];
+    const time = isDate(current) ? current : new Date(0, 0, 0, 0, 0);
+
+    const moved = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      time.getHours(),
+      time.getMinutes()
+    );
+
+    const withTime = (this.dateField.typeConfig || {}).time;
+
+    this.props.viewApi.updateRecord(
+      updateRecordValues(record, {
+        [this.dateField.name]: withTime
+          ? formatDatetime(moved)
+          : formatDate(moved),
+      }),
+      this.fields
+    );
+  }
+}
+
+/* ========================================================================
  * src/app/viewRegistry.js
  * ======================================================================== */
 
@@ -8168,6 +8971,7 @@ class ProjectsPlugin extends obsidian.Plugin {
     this.registry = new ViewRegistry();
     this.registry.register(TableView);
     this.registry.register(BoardView);
+    this.registry.register(CalendarView);
 
     this.registerView(
       PROJECTS_VIEW_TYPE,
