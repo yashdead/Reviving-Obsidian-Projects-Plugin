@@ -1978,3 +1978,51 @@
 .projects--calendar--event:hover .projects--on-hover {
   visibility: visible;
 }
+
+.projects--gallery-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.projects--gallery-options {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.projects--gallery-option {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.projects--gallery-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--size-4-4);
+}
+
+.projects--gallery-empty {
+  color: var(--text-muted);
+  text-align: center;
+  padding: var(--size-4-8);
+}
+
+.projects--gallery--card__media {
+  cursor: pointer;
+}
+
+.projects--gallery--card__placeholder {
+  color: var(--text-faint);
+}
+
+.projects--gallery--card__placeholder svg {
+  width: 32px;
+  height: 32px;
+}
