@@ -1689,3 +1689,130 @@
 	background: rgba(255, 255, 255, 0.08);
 	outline: none;
 }
+
+/* ==========================================================================
+ * Styles of the rewrite, for the elements that this implementation builds
+ * itself. The rules above come from the original plugin.
+ * ========================================================================== */
+
+.projects--board-options {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.projects--board-option {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.projects--board-content {
+  overflow: auto;
+}
+
+.projects--board-root {
+  display: flex;
+  align-items: flex-start;
+}
+
+.projects--board--column--header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.projects--board--column--header > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.projects--board--column--header .collapse {
+  max-height: 24px;
+  overflow-y: auto;
+}
+
+.projects--board--column.collapse {
+  transform: rotate(-90deg) translateX(-100%);
+  transform-origin: left top 0px;
+}
+
+.projects--board--column.is-drop-target {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.projects--board--column--right {
+  display: flex;
+  align-items: center;
+}
+
+.projects--board--column--input {
+  width: 100%;
+}
+
+.projects--board--new-column {
+  margin: 8px;
+  background-color: var(--background-primary-alt);
+  height: fit-content;
+}
+
+.projects--board--card {
+  cursor: pointer;
+}
+
+.projects--board--card-placeholder {
+  visibility: hidden;
+}
+
+.projects--board--card-checkbox {
+  align-self: start;
+  margin-top: 4px;
+}
+
+.projects--color-item {
+  display: flex;
+}
+
+.projects--color-item--bar {
+  margin-right: 8px;
+  min-width: 5px;
+  border-radius: 9999px;
+}
+
+.projects--card-layout {
+  overflow: hidden;
+  flex: 1;
+}
+
+.projects--card-header {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.projects--card-header:last-child {
+  margin-bottom: 0;
+}
+
+.projects--card-field {
+  margin-bottom: 8px;
+}
+
+.projects--card-field:last-child {
+  margin-bottom: 0;
+}
+
+.projects--flair {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}

@@ -5950,6 +5950,1542 @@ class TableView extends ProjectView {
 }
 
 /* ========================================================================
+ * src/views/board/board.js
+ * ======================================================================== */
+
+/*
+ * Turning the records of a data frame into the columns of the board.
+ *
+ * A board groups the notes of a project by the value of one field, the "status"
+ * field. Every distinct value becomes a column, and notes without a value end
+ * up in a column called "No status". The order, the width and the collapsed
+ * state of the columns are stored in the config of the view:
+ *
+ *   { groupByField: "status",
+ *     orderSyncField: "weight",
+ *     columns: { Backlog: { weight: 2, records: ["Demo/One.md"] } } }
+ */
+
+/** The column that holds the records without a value for the status field. */
+const NO_STATUS = "No status";
+
+/** The width of a column when the view does not configure one. */
+const DEFAULT_BOARD_COLUMN_WIDTH = 270;
+
+function getFieldByName(fields, name) {
+  return fields.find((field) => field.name === name);
+}
+
+/** Fields that can be used for grouping, checking or ordering. */
+function getFieldsByType(fields, ...types) {
+  return fields
+    .filter((field) => !field.repeated)
+    .filter((field) => types.includes(field.type));
+}
+
+/** The distinct values of a field, as the strings used for column names. */
+function uniqueValues(records, fieldName) {
+  const names = records
+    .map((record) => record.values[fieldName])
+    .map((value) => (isNumber(value) ? value.toLocaleString() : value))
+    .filter((value) => isString(value) && value !== "");
+
+  return Array.from(new Set(names));
+}
+
+/**
+ * Builds the columns of the board.
+ *
+ * Columns come from two places: the values the notes actually have, and the
+ * options configured for the status field. The configured options are the
+ * "pinned" columns, which stay on the board even when they hold no notes.
+ *
+ * @param {Array<object>} records - The records of the project.
+ * @param {object} columnSettings - The `columns` entry of the view config.
+ * @param {object} [groupByField] - The field the board groups by.
+ * @param {object} [orderSyncField] - Number field mirroring the card order.
+ * @param {boolean} [sortByCustomOrder] - False when a sort is active, in which
+ *   case the order of the records is left as it was given.
+ */
+function getBoardColumns(
+  records,
+  columnSettings,
+  groupByField,
+  orderSyncField,
+  sortByCustomOrder
+) {
+  const grouped = groupRecordsByField(records, groupByField && groupByField.name);
+
+  const pinned =
+    groupByField && groupByField.type === DataFieldType.String
+      ? ((groupByField.typeConfig || {}).options || []).slice()
+      : [];
+
+  const names = Array.from(new Set(Object.keys(grouped).concat(pinned)));
+
+  return names
+    .sort((left, right) => compareColumns(left, right, columnSettings, pinned))
+    .map((name) => {
+      const columnRecords = (grouped[name] || []).slice();
+
+      if (sortByCustomOrder && columnRecords.length) {
+        applyCustomRecordOrder(
+          columnRecords,
+          columnSettings[name],
+          orderSyncField
+        );
+      }
+
+      return {
+        id: name,
+        records: columnRecords,
+        collapse: !!(columnSettings[name] || {}).collapse,
+        pinned: pinned.includes(name),
+      };
+    });
+}
+
+/**
+ * Columns are ordered by the weight stored in the config. Columns that have no
+ * weight yet fall back to: "No status" first, then the configured options in
+ * their configured order, then the remaining names alphabetically.
+ */
+function compareColumns(left, right, columnSettings, pinned) {
+  const leftWeight = (columnSettings[left] || {}).weight || 0;
+  const rightWeight = (columnSettings[right] || {}).weight || 0;
+
+  if (leftWeight !== rightWeight) {
+    return leftWeight - rightWeight;
+  }
+
+  if (left === NO_STATUS) {
+    return -1;
+  }
+
+  if (right === NO_STATUS) {
+    return 1;
+  }
+
+  const leftIndex = pinned.indexOf(left);
+  const rightIndex = pinned.indexOf(right);
+
+  if (leftIndex >= 0 && rightIndex >= 0) {
+    return leftIndex - rightIndex;
+  }
+
+  if (leftIndex >= 0) {
+    return -1;
+  }
+
+  if (rightIndex >= 0) {
+    return 1;
+  }
+
+  return left.localeCompare(right, undefined, { numeric: true });
+}
+
+/** Groups the records by the value of a field. */
+function groupRecordsByField(records, fieldName) {
+  if (!fieldName) {
+    return { [NO_STATUS]: records.slice() };
+  }
+
+  const groups = { [NO_STATUS]: [] };
+
+  uniqueValues(records, fieldName).forEach((name) => {
+    groups[name] = [];
+  });
+
+  records.forEach((record) => {
+    const value = record.values[fieldName];
+
+    if (isString(value) && groups[value]) {
+      groups[value].push(record);
+    } else if (isNumber(value) && groups[value.toLocaleString()]) {
+      groups[value.toLocaleString()].push(record);
+    } else {
+      groups[NO_STATUS].push(record);
+    }
+  });
+
+  if (!groups[NO_STATUS].length) {
+    delete groups[NO_STATUS];
+  }
+
+  return groups;
+}
+
+/**
+ * Sorts the records of a column the way they were dragged. The order is kept
+ * either in a number field of the notes themselves, when the view configures an
+ * order sync field, or in the config of the view. Records with no known
+ * position keep their place at the end. Sorts the array in place.
+ */
+function applyCustomRecordOrder(records, columnSettings, orderSyncField) {
+  let weightOf;
+
+  if (orderSyncField && orderSyncField.type === DataFieldType.Number) {
+    weightOf = (record) => {
+      const weight = record.values[orderSyncField.name];
+      return isNumber(weight) ? weight : Number.POSITIVE_INFINITY;
+    };
+  } else if (columnSettings) {
+    const order = (columnSettings.records || []).reduce((weights, id, index) => {
+      weights[id] = index;
+      return weights;
+    }, {});
+
+    weightOf = (record) =>
+      record.id in order ? order[record.id] : Number.POSITIVE_INFINITY;
+  } else {
+    return records;
+  }
+
+  return records.sort((left, right) => weightOf(left) - weightOf(right));
+}
+
+/* ========================================================================
+ * src/views/board/cards.js
+ * ======================================================================== */
+
+/*
+ * The cards of the board: a title, and below it the values of the fields the
+ * view is configured to include.
+ *
+ * Values are drawn by the same renderers as the cells of the table, so that a
+ * date, a checkbox or a list of tags looks the same wherever it is shown.
+ */
+
+/**
+ * Draws the fields of a record, each with its name above the value. Fields
+ * without a value are skipped, the way the original did.
+ *
+ * @param {HTMLElement} parent
+ * @param {Array<object>} fields
+ * @param {object} record
+ * @param {object} context - The context the cell renderers need. Its
+ *   `sourcePath` is set to the note the values belong to.
+ */
+function renderCardFields(parent, fields, record, context) {
+  fields.forEach((field) => {
+    const value = record.values[field.name];
+
+    if (isEmptyValue(value)) {
+      return;
+    }
+
+    const fieldEl = el("div", { cls: "projects--card-field", parent });
+
+    el("div", {
+      cls: "setting-item-description",
+      text: field.name,
+      parent: fieldEl,
+    });
+
+    renderCardValue(fieldEl, field, value, record, context);
+  });
+}
+
+/** Draws a single value of a card, read-only. */
+function renderCardValue(parent, field, value, record, context) {
+  const column = Object.assign({}, field, {
+    field: field.name,
+    editable: false,
+  });
+
+  renderCellValue(
+    parent,
+    column,
+    value,
+    Object.assign({}, context, { sourcePath: record.id, onChange: () => {} })
+  );
+}
+
+/**
+ * Draws the title of a card as an internal link to the note. Clicking the link
+ * either opens the note or the editing dialog, depending on the link behavior
+ * in the preferences; a modifier click does the opposite.
+ *
+ * @param {HTMLElement} parent
+ * @param {object} record
+ * @param {object} options - { app, linkBehavior, onEdit }
+ */
+function renderCardTitle(parent, record, options) {
+  const path = record.values["path"];
+
+  const link = el("a", {
+    cls: "internal-link",
+    text: baseName(isString(path) ? path : record.id),
+    attr: { href: record.id, "data-href": record.id },
+    parent,
+  });
+
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const newLeaf = event.button === 1 || event.ctrlKey || event.metaKey;
+    const openEditor =
+      (options.linkBehavior === "open-editor") !== newLeaf;
+
+    if (openEditor) {
+      options.onEdit(record);
+    } else {
+      options.app.workspace.openLinkText(record.id, record.id, true);
+    }
+  });
+
+  link.addEventListener("mouseover", (event) => {
+    options.app.workspace.trigger("hover-link", {
+      event,
+      source: "projects",
+      hoverParent: parent,
+      targetEl: link,
+      linktext: record.id,
+      sourcePath: record.id,
+    });
+  });
+
+  return link;
+}
+
+/* ========================================================================
+ * src/views/board/boardGrid.js
+ * ======================================================================== */
+
+/*
+ * The board itself: a row of columns, each holding a list of cards.
+ *
+ * Everything that moves is done with the drag and drop events of the browser:
+ * cards can be dragged between and inside columns, and columns can be dragged
+ * to reorder them. While a card is being dragged, a placeholder card shows
+ * where it would land, which is also what the CSS of the original expects
+ * (`projects--board--card-placeholder`).
+ *
+ * The grid draws what it is given and reports what the user did; deciding what
+ * a drop means for the notes is left to the view.
+ */
+
+class BoardGrid {
+  /**
+   * @param {HTMLElement} containerEl
+   * @param {object} handlers - Everything the board reports:
+   *   onRecordClick(record)
+   *   onRecordCheck(record, checked)
+   *   onRecordAdd(columnName)
+   *   onRecordDrop(record, columnName, records, trigger)
+   *   onColumnAdd(name), onColumnRename(name, newName)
+   *   onColumnDelete(name, records), onColumnCollapse(name), onColumnPin(name)
+   *   onSortColumns(names)
+   */
+  constructor(containerEl, handlers) {
+    this.containerEl = containerEl;
+    this.handlers = handlers;
+
+    // The card or column being dragged, and where a dropped card would land.
+    this.dragCard = null;
+    this.dragColumn = null;
+    this.dropTarget = null;
+
+    this.rootEl = el("div", { cls: "projects--board-root", parent: containerEl });
+    this.boardEl = el("section", { cls: "projects--board", parent: this.rootEl });
+    this.newColumnEl = el("div", { parent: this.rootEl });
+  }
+
+  /**
+   * Draws the board.
+   *
+   * @param {object} props
+   *   columns: the columns to show,
+   *   columnWidth, readonly, richText,
+   *   checkField: name of the boolean field shown as a checkbox, or null,
+   *   includeFields: the fields shown on every card,
+   *   headerField: field shown instead of the note name, or null,
+   *   statusFieldError: why columns can't be added, or an empty string,
+   *   context: what the cell renderers need,
+   *   linkBehavior: the preference used when a card title is clicked.
+   */
+  render(props) {
+    this.props = props;
+    this.columns = props.columns;
+
+    empty(this.boardEl);
+
+    this.columns.forEach((column) => {
+      this.boardEl.appendChild(this.renderColumn(column));
+    });
+
+    this.renderNewColumn();
+  }
+
+  /*
+   * Columns.
+   */
+
+  renderColumn(column) {
+    const width = this.props.columnWidth;
+
+    const columnEl = el("section", {
+      cls: ["projects--board--column", column.collapse ? "collapse" : null],
+      attr: { "data-id": column.id },
+      style: {
+        width: `${width}px`,
+        "margin-right": column.collapse ? `${40 - width}px` : "0px",
+      },
+    });
+
+    columnEl.appendChild(this.renderColumnHeader(column));
+
+    if (!column.collapse) {
+      columnEl.appendChild(this.renderCardList(column));
+
+      if (!this.props.readonly) {
+        const addEl = el("span", { cls: "projects--board--add-note" });
+
+        const button = el("button", {
+          cls: "projects--button",
+          on: { click: () => this.handlers.onRecordAdd(column.id) },
+        });
+
+        button.appendChild(icon("plus"));
+        el("span", { text: "New note", parent: button });
+        addEl.appendChild(button);
+        columnEl.appendChild(addEl);
+      }
+    }
+
+    this.registerColumnDrag(columnEl, column);
+
+    return columnEl;
+  }
+
+  renderColumnHeader(column) {
+    const headerEl = el("div", {
+      cls: "projects--board--column--header",
+      on: { dblclick: () => this.editColumnName(headerEl, column) },
+    });
+
+    const titleEl = el("span", {
+      cls: column.collapse ? "collapse" : null,
+      parent: headerEl,
+    });
+
+    if (this.props.richText) {
+      renderMarkdown(this.props.context.component, titleEl, column.id, "");
+    } else {
+      titleEl.textContent = column.id;
+    }
+
+    const rightEl = el("div", { cls: "projects--board--column--right", parent: headerEl });
+
+    if (column.collapse || this.props.checkField) {
+      const checked = column.records.filter(
+        (record) => !!record.values[this.props.checkField || ""]
+      ).length;
+
+      el("span", {
+        cls: ["projects--flair"],
+        text: this.props.checkField
+          ? `${checked}/${column.records.length}`
+          : String(column.records.length),
+        parent: rightEl,
+      });
+    }
+
+    rightEl.appendChild(
+      iconButton("more-vertical", "More options", (event) =>
+        this.columnMenu(headerEl, column).showAtMouseEvent(event)
+      )
+    );
+
+    return headerEl;
+  }
+
+  columnMenu(headerEl, column) {
+    const menu = new obsidian.Menu();
+
+    menu.addItem((item) =>
+      item
+        .setTitle("Rename")
+        .setIcon("edit")
+        .onClick(() => this.editColumnName(headerEl, column))
+    );
+
+    menu.addItem((item) =>
+      item
+        .setTitle(column.collapse ? "Expand" : "Collapse")
+        .setIcon(column.collapse ? "chevrons-left-right" : "chevrons-right-left")
+        .onClick(() => this.handlers.onColumnCollapse(column.id))
+    );
+
+    menu.addItem((item) =>
+      item
+        .setTitle(column.pinned ? "Unpin" : "Pin")
+        .setIcon(column.pinned ? "pin-off" : "pin")
+        .onClick(() => this.handlers.onColumnPin(column.id))
+    );
+
+    if (column.id !== NO_STATUS) {
+      menu.addSeparator();
+
+      menu.addItem((item) =>
+        item
+          .setTitle("Delete")
+          .setIcon("trash-2")
+          .setWarning(true)
+          .onClick(() =>
+            this.handlers.onColumnDelete(column.id, column.records)
+          )
+      );
+    }
+
+    return menu;
+  }
+
+  /** Replaces the name of a column with a text field, until Enter or Escape. */
+  editColumnName(headerEl, column) {
+    if (this.props.readonly) {
+      return;
+    }
+
+    const input = el("input", {
+      cls: ["projects--board--column--input"],
+      attr: { type: "text", value: column.id },
+    });
+
+    empty(headerEl).appendChild(input);
+    input.focus();
+    input.select();
+
+    let done = false;
+
+    const commit = () => {
+      if (done) {
+        return;
+      }
+
+      done = true;
+
+      const name = input.value.trim();
+
+      if (name && name !== column.id && this.isColumnNameFree(name)) {
+        this.handlers.onColumnRename(column.id, name);
+      } else {
+        this.render(this.props);
+      }
+    };
+
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        commit();
+      }
+
+      if (event.key === "Escape") {
+        done = true;
+        this.render(this.props);
+      }
+    });
+  }
+
+  isColumnNameFree(name) {
+    return !this.columns.some((column) => column.id === name);
+  }
+
+  /** The column at the end of the board that adds a new one. */
+  renderNewColumn() {
+    const parent = empty(this.newColumnEl);
+
+    if (this.props.readonly) {
+      return;
+    }
+
+    const sectionEl = el("section", {
+      cls: ["projects--board--column", "projects--board--new-column"],
+      parent,
+    });
+
+    const startEditing = () => {
+      const input = el("input", {
+        cls: "projects--board--column--input",
+        attr: { type: "text", placeholder: "New column" },
+        parent: empty(sectionEl),
+      });
+
+      input.focus();
+
+      const commit = () => {
+        const name = input.value.trim();
+
+        if (name && this.isColumnNameFree(name)) {
+          this.handlers.onColumnAdd(name);
+        } else {
+          this.renderNewColumn();
+        }
+      };
+
+      input.addEventListener("blur", commit);
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          commit();
+        }
+
+        if (event.key === "Escape") {
+          this.renderNewColumn();
+        }
+      });
+    };
+
+    const error = this.props.statusFieldError;
+
+    const button = el("button", {
+      cls: "projects--button",
+      attr: { disabled: !!error, "aria-label": error || null },
+      on: { click: () => startEditing() },
+    });
+
+    button.appendChild(icon("plus"));
+    el("span", { text: "Add column", parent: button });
+    sectionEl.appendChild(button);
+  }
+
+  /*
+   * Cards.
+   */
+
+  renderCardList(column) {
+    const listEl = el("div", {
+      cls: "projects--board--card-list",
+      attr: { "data-column": column.id },
+    });
+
+    column.records.forEach((record) => {
+      listEl.appendChild(this.renderCard(column, record));
+    });
+
+    this.registerCardListDrop(listEl, column);
+
+    return listEl;
+  }
+
+  renderCard(column, record) {
+    const cardEl = el("article", {
+      cls: "projects--board--card",
+      attr: { draggable: !this.props.readonly, "data-id": record.id },
+      on: { click: () => this.handlers.onRecordClick(record) },
+    });
+
+    const color = this.props.getRecordColor(record);
+    const colorEl = el("div", { cls: "projects--color-item", parent: cardEl });
+
+    if (color) {
+      el("span", {
+        cls: "projects--color-item--bar",
+        style: { "background-color": color },
+        parent: colorEl,
+      });
+    }
+
+    const layoutEl = el("div", { cls: "projects--card-layout", parent: colorEl });
+    const headerEl = el("div", { cls: "projects--card-header", parent: layoutEl });
+
+    if (this.props.checkField) {
+      const checkbox = el("input", {
+        cls: "projects--board--card-checkbox",
+        attr: { type: "checkbox" },
+        parent: headerEl,
+        on: {
+          click: (event) => event.stopPropagation(),
+          change: (event) =>
+            this.handlers.onRecordCheck(record, event.currentTarget.checked),
+        },
+      });
+
+      checkbox.checked = !!record.values[this.props.checkField];
+    }
+
+    if (this.props.headerField) {
+      renderCardFields(headerEl, [this.props.headerField], record, this.props.context);
+    } else {
+      renderCardTitle(headerEl, record, {
+        app: this.props.context.app,
+        linkBehavior: this.props.linkBehavior,
+        onEdit: this.handlers.onRecordClick,
+      });
+    }
+
+    renderCardFields(layoutEl, this.props.includeFields, record, this.props.context);
+
+    this.registerCardDrag(cardEl, column, record);
+
+    return cardEl;
+  }
+
+  /*
+   * Dragging cards.
+   */
+
+  registerCardDrag(cardEl, column, record) {
+    cardEl.addEventListener("dragstart", (event) => {
+      event.stopPropagation();
+
+      this.dragCard = { record, column: column.id };
+
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", record.id);
+      }
+    });
+
+    cardEl.addEventListener("dragend", () => {
+      this.dragCard = null;
+      this.clearPlaceholder();
+    });
+  }
+
+  registerCardListDrop(listEl, column) {
+    listEl.addEventListener("dragover", (event) => {
+      if (!this.dragCard) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      this.showPlaceholder(listEl, column, event.clientY);
+    });
+
+    listEl.addEventListener("drop", (event) => {
+      if (!this.dragCard) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const drag = this.dragCard;
+      const index = this.placeholderIndex(listEl, column, event.clientY);
+
+      this.dragCard = null;
+      this.clearPlaceholder();
+
+      this.dropCard(drag, column, index);
+    });
+  }
+
+  /**
+   * Reports a dropped card. The column it lands in gets its new list of
+   * records, and when it came from another column, that column is told which
+   * records are left.
+   */
+  dropCard(drag, column, index) {
+    const source = this.columns.find((candidate) => candidate.id === drag.column);
+
+    const remaining = source
+      ? source.records.filter((record) => record.id !== drag.record.id)
+      : [];
+
+    const target =
+      column.id === drag.column
+        ? remaining.slice()
+        : column.records.filter((record) => record.id !== drag.record.id);
+
+    target.splice(Math.min(index, target.length), 0, drag.record);
+
+    if (source && source.id !== column.id) {
+      this.handlers.onRecordDrop(
+        drag.record,
+        source.id,
+        remaining,
+        "removeFromColumn"
+      );
+    }
+
+    this.handlers.onRecordDrop(drag.record, column.id, target, "addToColumn");
+  }
+
+  /** Where in the column the dragged card would land. */
+  placeholderIndex(listEl, column, clientY) {
+    const cards = Array.from(
+      listEl.querySelectorAll(".projects--board--card:not(.projects--board--card-placeholder)")
+    );
+
+    const dragged = this.dragCard ? this.dragCard.record.id : null;
+
+    let index = 0;
+
+    cards.forEach((cardEl) => {
+      if (cardEl.getAttribute("data-id") === dragged && column.id === this.dragCard.column) {
+        return;
+      }
+
+      const box = cardEl.getBoundingClientRect();
+
+      if (clientY > box.top + box.height / 2) {
+        index++;
+      }
+    });
+
+    return index;
+  }
+
+  /** Shows where the dragged card would land. */
+  showPlaceholder(listEl, column, clientY) {
+    const index = this.placeholderIndex(listEl, column, clientY);
+
+    if (!this.placeholderEl) {
+      this.placeholderEl = el("article", {
+        cls: ["projects--board--card", "projects--board--card-placeholder"],
+      });
+    }
+
+    if (
+      this.dropTarget &&
+      this.dropTarget.column === column.id &&
+      this.dropTarget.index === index
+    ) {
+      return;
+    }
+
+    this.dropTarget = { column: column.id, index };
+
+    const cards = Array.from(
+      listEl.querySelectorAll(".projects--board--card:not(.projects--board--card-placeholder)")
+    ).filter(
+      (cardEl) =>
+        !(
+          this.dragCard &&
+          this.dragCard.column === column.id &&
+          cardEl.getAttribute("data-id") === this.dragCard.record.id
+        )
+    );
+
+    listEl.insertBefore(this.placeholderEl, cards[index] || null);
+  }
+
+  clearPlaceholder() {
+    if (this.placeholderEl && this.placeholderEl.parentElement) {
+      this.placeholderEl.remove();
+    }
+
+    this.dropTarget = null;
+  }
+
+  /*
+   * Dragging columns.
+   */
+
+  registerColumnDrag(columnEl, column) {
+    if (this.props.readonly) {
+      return;
+    }
+
+    const headerEl = columnEl.firstElementChild;
+
+    if (headerEl) {
+      headerEl.setAttribute("draggable", "true");
+    }
+
+    columnEl.addEventListener("dragstart", (event) => {
+      // Only a drag that started on the header moves the whole column.
+      if (this.dragCard) {
+        return;
+      }
+
+      this.dragColumn = column.id;
+
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", column.id);
+      }
+    });
+
+    columnEl.addEventListener("dragover", (event) => {
+      if (!this.dragColumn || this.dragColumn === column.id) {
+        return;
+      }
+
+      event.preventDefault();
+      columnEl.classList.add("is-drop-target");
+    });
+
+    columnEl.addEventListener("dragleave", () => {
+      columnEl.classList.remove("is-drop-target");
+    });
+
+    columnEl.addEventListener("drop", (event) => {
+      if (!this.dragColumn || this.dragColumn === column.id) {
+        return;
+      }
+
+      event.preventDefault();
+      columnEl.classList.remove("is-drop-target");
+
+      const names = this.columns.map((candidate) => candidate.id);
+      const from = names.indexOf(this.dragColumn);
+      const to = names.indexOf(column.id);
+
+      this.dragColumn = null;
+
+      if (from < 0 || to < 0) {
+        return;
+      }
+
+      names.splice(to, 0, names.splice(from, 1)[0]);
+
+      this.handlers.onSortColumns(names);
+    });
+
+    columnEl.addEventListener("dragend", () => {
+      this.dragColumn = null;
+      columnEl.classList.remove("is-drop-target");
+    });
+  }
+}
+
+/* ========================================================================
+ * src/views/board/boardSettings.js
+ * ======================================================================== */
+
+/** The settings of a board that don't fit in its options bar. */
+class BoardSettingsModal extends obsidian.Modal {
+  constructor(app, config, fields, onSave) {
+    super(app);
+
+    this.config = config;
+    this.fields = fields;
+    this.onSave = onSave;
+  }
+
+  onOpen() {
+    this.titleEl.setText("Board settings");
+
+    new obsidian.Setting(this.contentEl)
+      .setName("Column width")
+      .setDesc("The width of each column, in pixels.")
+      .addText((text) =>
+        text
+          .setPlaceholder(String(DEFAULT_BOARD_COLUMN_WIDTH))
+          .setValue(this.config.columnWidth ? String(this.config.columnWidth) : "")
+          .onChange((value) =>
+            this.update("columnWidth", value ? Number(value) : null)
+          )
+      );
+
+    new obsidian.Setting(this.contentEl)
+      .setName("Custom header")
+      .setDesc("The field shown on a card instead of the name of the note.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOptions(this.fieldOptions(this.fields))
+          .setValue(this.config.headerField || "")
+          .onChange((value) => this.update("headerField", value || null))
+      );
+
+    new obsidian.Setting(this.contentEl)
+      .setName("Order sync field")
+      .setDesc(
+        "A number field that stores the position of each note in its column, so " +
+          "that the order of the cards is kept in the notes themselves."
+      )
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOptions(
+            this.fieldOptions(getFieldsByType(this.fields, DataFieldType.Number))
+          )
+          .setValue(this.config.orderSyncField || "")
+          .onChange((value) => this.update("orderSyncField", value || null))
+      );
+  }
+
+  fieldOptions(fields) {
+    return fields.reduce(
+      (options, field) => {
+        options[field.name] = field.name;
+        return options;
+      },
+      { "": "None" }
+    );
+  }
+
+  update(key, value) {
+    const config = Object.assign({}, this.config);
+
+    if (value === null || value === "" || Number.isNaN(value)) {
+      delete config[key];
+    } else {
+      config[key] = value;
+    }
+
+    this.config = config;
+    this.onSave(config);
+  }
+}
+
+/* ========================================================================
+ * src/views/board/boardView.js
+ * ======================================================================== */
+
+/*
+ * The board view.
+ *
+ * Wires the board to the project: it groups the records into columns, saves the
+ * settings of the view, and turns what the user did on the board into changes
+ * to the notes. Dragging a card to another column writes the name of the column
+ * to the status field of the note; dragging it within a column stores the new
+ * order, either in the config of the view or, when the view configures an order
+ * sync field, in a number field of the notes.
+ */
+
+class BoardView extends ProjectView {
+  getViewType() {
+    return "board";
+  }
+
+  getDisplayName() {
+    return "Board";
+  }
+
+  getIcon() {
+    return "columns";
+  }
+
+  async onOpen(props) {
+    this.props = props;
+    this.config = props.config || {};
+
+    const containerEl = empty(props.contentEl);
+    containerEl.classList.add("projects--board-view");
+
+    this.optionsEl = el("div", {
+      cls: "projects--board-options",
+      parent: containerEl,
+    });
+
+    this.contentEl = el("div", {
+      cls: "projects--board-content",
+      parent: containerEl,
+    });
+
+    this.grid = new BoardGrid(this.contentEl, this.gridHandlers());
+  }
+
+  async onData(result) {
+    this.frame = result.data;
+    this.hasSort = result.hasSort;
+    this.hasFilter = result.hasFilter;
+
+    this.fields = this.frame.fields;
+    this.groupByField = getFieldByName(this.fields, this.config.groupByField);
+    this.orderSyncField = getFieldByName(this.fields, this.config.orderSyncField);
+
+    const includeFields = this.config.includeFields || [];
+
+    this.grid.render({
+      columns: getBoardColumns(
+        this.frame.records,
+        this.config.columns || {},
+        this.groupByField,
+        this.orderSyncField,
+        !this.hasSort
+      ),
+      columnWidth: this.config.columnWidth || DEFAULT_BOARD_COLUMN_WIDTH,
+      readonly: this.props.readonly,
+      richText: !!(
+        this.groupByField && (this.groupByField.typeConfig || {}).richText
+      ),
+      checkField: getFieldByName(this.fields, this.config.checkField)
+        ? this.config.checkField
+        : null,
+      includeFields: this.fields.filter((field) =>
+        includeFields.includes(field.name)
+      ),
+      headerField: getFieldByName(this.fields, this.config.headerField),
+      statusFieldError: this.statusFieldError(),
+      linkBehavior: (this.props.preferences || {}).linkBehavior,
+      getRecordColor: (record) => this.props.getRecordColor(record),
+      context: {
+        app: this.props.app,
+        component: this.props.component,
+        clockFormat: (this.props.preferences.locale || {}).clockFormat,
+      },
+    });
+
+    this.renderOptions();
+  }
+
+  /** Why columns can't be added, if they can't. */
+  statusFieldError() {
+    if (!this.groupByField) {
+      return "Select a status field to add columns.";
+    }
+
+    if (this.groupByField.derived) {
+      return "Columns can't be added for a derived status field.";
+    }
+
+    return "";
+  }
+
+  /*
+   * The options bar above the board.
+   */
+
+  renderOptions() {
+    const optionsEl = empty(this.optionsEl);
+
+    const statusFields = getFieldsByType(
+      this.fields,
+      DataFieldType.String,
+      DataFieldType.Number
+    );
+
+    optionsEl.appendChild(
+      this.fieldSelect("Status", statusFields, this.config.groupByField, (name) => {
+        // The stored columns belong to the previous field, so they are dropped.
+        const config = Object.assign({}, this.config);
+        delete config.columns;
+        delete config.groupByField;
+
+        if (name) {
+          config.groupByField = name;
+        }
+
+        this.saveConfig(config);
+      })
+    );
+
+    optionsEl.appendChild(
+      this.fieldSelect(
+        "Check",
+        getFieldsByType(this.fields, DataFieldType.Boolean),
+        this.config.checkField,
+        (name) => this.updateConfig("checkField", name || null)
+      )
+    );
+
+    optionsEl.appendChild(
+      textButton("Include fields", (event) => {
+        const menu = new obsidian.Menu();
+        const included = this.config.includeFields || [];
+
+        this.fields.forEach((field) => {
+          menu.addItem((item) =>
+            item
+              .setTitle(field.name)
+              .setIcon(fieldIcon(field))
+              .setChecked(included.includes(field.name))
+              .onClick(() => this.toggleIncludedField(field.name))
+          );
+        });
+
+        menu.showAtMouseEvent(event);
+      })
+    );
+
+    optionsEl.appendChild(
+      iconButton("settings", "Board settings", () => {
+        new BoardSettingsModal(
+          this.props.app,
+          this.config,
+          this.fields,
+          (config) => this.saveConfig(config)
+        ).open();
+      })
+    );
+  }
+
+  /** A labelled dropdown of field names, with an empty option. */
+  fieldSelect(label, fields, value, onChange) {
+    const wrapperEl = el("label", { cls: "projects--board-option" });
+
+    el("span", { text: label, parent: wrapperEl });
+
+    const options = [{ label: "None", value: "" }].concat(
+      fields.map((field) => ({ label: field.name, value: field.name }))
+    );
+
+    wrapperEl.appendChild(select(options, value || "", onChange));
+
+    return wrapperEl;
+  }
+
+  toggleIncludedField(name) {
+    const included = new Set(this.config.includeFields || []);
+
+    if (included.has(name)) {
+      included.delete(name);
+    } else {
+      included.add(name);
+    }
+
+    this.updateConfig("includeFields", Array.from(included));
+  }
+
+  /*
+   * Saving the settings of this view.
+   */
+
+  saveConfig(config) {
+    this.config = config;
+    this.props.saveConfig(config);
+  }
+
+  updateConfig(key, value) {
+    const config = Object.assign({}, this.config);
+
+    if (value === null || value === undefined) {
+      delete config[key];
+    } else {
+      config[key] = value;
+    }
+
+    this.saveConfig(config);
+  }
+
+  /** Stores the order of the columns as a weight per column. */
+  saveColumnOrder(names, changes) {
+    const columns = {};
+
+    names.forEach((name, index) => {
+      columns[name] = Object.assign(
+        {},
+        (this.config.columns || {})[name],
+        { weight: index },
+        (changes || {})[name]
+      );
+    });
+
+    this.saveConfig(Object.assign({}, this.config, { columns }));
+  }
+
+  /** Stores the options of the status field, which are the pinned columns. */
+  saveStatusFieldOptions(options) {
+    if (!this.groupByField) {
+      return;
+    }
+
+    this.props.saveProjectFieldConfig(
+      this.groupByField.name,
+      this.fields.map((field) => field.name),
+      Object.assign({}, this.groupByField.typeConfig, { options })
+    );
+  }
+
+  statusFieldOptions() {
+    return ((this.groupByField || {}).typeConfig || {}).options || [];
+  }
+
+  /*
+   * What the board reports.
+   */
+
+  gridHandlers() {
+    return {
+      onRecordClick: (record) => {
+        new EditNoteModal(this.props.app, this.fields, record, (updated) =>
+          this.props.viewApi.updateRecord(updated, this.fields)
+        ).open();
+      },
+
+      onRecordCheck: (record, checked) => {
+        this.props.viewApi.updateRecord(
+          updateRecordValues(record, { [this.config.checkField]: checked }),
+          this.fields
+        );
+      },
+
+      onRecordAdd: (columnName) => {
+        new CreateNoteModal(
+          this.props.app,
+          this.props.project,
+          (name, templatePath) => {
+            const values = {};
+
+            if (this.groupByField && columnName !== NO_STATUS) {
+              values[this.groupByField.name] = columnName;
+            }
+
+            this.props.viewApi.addRecord(
+              createDataRecord(name, this.props.project, values),
+              this.fields,
+              templatePath
+            );
+          }
+        ).open();
+      },
+
+      onRecordDrop: (record, columnName, records, trigger) =>
+        this.dropRecord(record, columnName, records, trigger),
+
+      onSortColumns: (names) => {
+        const options = this.statusFieldOptions();
+
+        if (options.length) {
+          this.saveStatusFieldOptions(
+            options
+              .slice()
+              .sort((left, right) => names.indexOf(left) - names.indexOf(right))
+          );
+        }
+
+        this.saveColumnOrder(names);
+      },
+
+      onColumnAdd: (name) => {
+        if (!this.groupByField) {
+          return;
+        }
+
+        this.saveStatusFieldOptions(this.statusFieldOptions().concat(name));
+
+        this.saveColumnOrder(
+          this.grid.columns.map((column) => column.id).concat(name)
+        );
+      },
+
+      onColumnRename: async (oldName, newName) => {
+        if (!this.groupByField) {
+          return;
+        }
+
+        const records = (
+          this.grid.columns.find((column) => column.id === oldName) || {
+            records: [],
+          }
+        ).records;
+
+        await this.props.viewApi.updateRecords(
+          records.map((record) =>
+            updateRecordValues(record, { [this.groupByField.name]: newName })
+          ),
+          this.fields
+        );
+
+        const options = this.statusFieldOptions();
+
+        if (options.includes(oldName)) {
+          this.saveStatusFieldOptions(
+            options.map((option) => (option === oldName ? newName : option))
+          );
+        }
+
+        this.saveColumnOrder(
+          this.grid.columns.map((column) =>
+            column.id === oldName ? newName : column.id
+          )
+        );
+      },
+
+      onColumnDelete: async (name, records) => {
+        if (!this.groupByField) {
+          return;
+        }
+
+        // Deleting a column only clears the status of its notes.
+        await this.props.viewApi.updateRecords(
+          records.map((record) =>
+            updateRecordValues(record, { [this.groupByField.name]: null })
+          ),
+          this.fields
+        );
+
+        this.saveStatusFieldOptions(
+          this.statusFieldOptions().filter((option) => option !== name)
+        );
+
+        this.saveColumnOrder(
+          this.grid.columns
+            .map((column) => column.id)
+            .filter((column) => column !== name)
+        );
+      },
+
+      onColumnCollapse: (name) => {
+        const columns = Object.assign({}, this.config.columns);
+
+        columns[name] = Object.assign({}, columns[name], {
+          collapse: !(columns[name] || {}).collapse,
+        });
+
+        this.saveConfig(Object.assign({}, this.config, { columns }));
+      },
+
+      onColumnPin: (name) => {
+        const options = this.statusFieldOptions();
+
+        if (options.includes(name)) {
+          this.saveStatusFieldOptions(
+            options.filter((option) => option !== name)
+          );
+          return;
+        }
+
+        // Pinned columns keep the order they have on the board.
+        this.saveStatusFieldOptions(
+          this.grid.columns
+            .map((column) => column.id)
+            .filter((column) => options.includes(column) || column === name)
+        );
+      },
+    };
+  }
+
+  /**
+   * Applies a dropped card.
+   *
+   * The order of the cards of a column is stored in the config of the view. When
+   * a filter or a sort is active the board only shows part of the records, or
+   * shows them in another order, so the stored order is used as the base and the
+   * dragged record is inserted into it instead of replacing it.
+   */
+  dropRecord(record, columnName, records, trigger) {
+    let updated = record;
+
+    if (trigger === "addToColumn" && this.groupByField) {
+      updated = updateRecordValues(record, {
+        [this.groupByField.name]: columnName === NO_STATUS ? null : columnName,
+      });
+    }
+
+    let fromConfig = false;
+
+    if (this.hasSort || this.hasFilter) {
+      const merged = this.mergeWithStoredOrder(
+        columnName,
+        updated,
+        records,
+        trigger
+      );
+
+      if (merged) {
+        records = merged;
+        fromConfig = true;
+      }
+    }
+
+    const columns = Object.assign({}, this.config.columns);
+
+    columns[columnName] = Object.assign({}, columns[columnName], {
+      records: records.map((entry) => entry.id),
+    });
+
+    this.saveConfig(Object.assign({}, this.config, { columns }));
+
+    // Removing a record from a column needs no writes: the order of the
+    // remaining records is unchanged, and the status field is written when the
+    // record is added to the other column.
+    if (trigger === "removeFromColumn") {
+      return;
+    }
+
+    this.props.viewApi.updateRecords(
+      this.recordsToUpdate(updated, records, fromConfig),
+      this.fields
+    );
+  }
+
+  /**
+   * The records to write. Normally only the dragged one, but when an order sync
+   * field is configured, every record of the column whose position changed.
+   */
+  recordsToUpdate(record, records, fromConfig) {
+    const syncField = this.orderSyncField && this.orderSyncField.name;
+
+    if (!syncField || (this.hasSort && !fromConfig)) {
+      return [record];
+    }
+
+    const updates = [];
+
+    records.forEach((entry, index) => {
+      if (entry.id === record.id) {
+        updates.push(updateRecordValues(record, { [syncField]: index }));
+      } else if (entry.values[syncField] !== index) {
+        updates.push(updateRecordValues(entry, { [syncField]: index }));
+      }
+    });
+
+    return updates;
+  }
+
+  /**
+   * Inserts a dragged record into the order stored for a column, so that a drop
+   * on a filtered or sorted board doesn't lose the records that are not shown.
+   * Returns null when the column has no stored order to merge with.
+   */
+  mergeWithStoredOrder(columnName, record, records, trigger) {
+    const storedIds = ((this.config.columns || {})[columnName] || {}).records;
+
+    if (!storedIds) {
+      return null;
+    }
+
+    const stored = storedIds
+      .map((id) => this.props.getRecord(id))
+      .filter(notEmpty);
+
+    const storedIndex = stored.findIndex((entry) => entry.id === record.id);
+
+    if (storedIndex !== -1 && (trigger === "removeFromColumn" || !this.hasSort)) {
+      stored.splice(storedIndex, 1);
+    }
+
+    if (trigger === "addToColumn") {
+      if (this.hasSort) {
+        if (storedIndex === -1) {
+          stored.push(record);
+        }
+      } else {
+        stored.splice(
+          this.insertPosition(stored, records, record),
+          0,
+          record
+        );
+      }
+    }
+
+    // The stored order can be out of date, so anything it doesn't mention is
+    // kept at the end.
+    return stored.concat(
+      records.filter(
+        (entry) =>
+          entry.id !== record.id && !stored.some((known) => known.id === entry.id)
+      )
+    );
+  }
+
+  /**
+   * Where a record dropped on a filtered board belongs in the stored order:
+   * after the card it was dropped below, or before the card it was dropped
+   * above, whichever of the two the stored order knows.
+   */
+  insertPosition(stored, records, record) {
+    const index = records.findIndex((entry) => entry.id === record.id);
+    const before = records[index - 1];
+    const after = records[index + 1];
+
+    if (before) {
+      const beforeIndex = stored.findIndex((entry) => entry.id === before.id);
+
+      if (beforeIndex !== -1) {
+        return beforeIndex + 1;
+      }
+    }
+
+    if (after) {
+      const afterIndex = stored.findIndex((entry) => entry.id === after.id);
+
+      if (afterIndex !== -1) {
+        return afterIndex;
+      }
+    }
+
+    return stored.length;
+  }
+}
+
+/* ========================================================================
  * src/app/viewRegistry.js
  * ======================================================================== */
 
@@ -6230,6 +7766,10 @@ class ProjectsView extends obsidian.ItemView {
       return;
     }
 
+    // The callbacks the views hold on to need the current colours and sort,
+    // not the ones the view was opened with.
+    this.viewDefinition = view;
+
     this.currentView.setConfig(view.config || {});
 
     const filter = view.filter || { conjunction: "and", conditions: [] };
@@ -6274,7 +7814,17 @@ class ProjectsView extends obsidian.ItemView {
         ),
       deleteProjectFieldConfig: (fieldName) =>
         this.settings.deleteFieldConfig(project.id, fieldName),
-      getRecordColor: (record) => getRecordColor(view.colors, record),
+      getRecordColor: (record) =>
+        getRecordColor((this.viewDefinition || view).colors, record),
+      sortRecords: (records) =>
+        sortRecords(
+          records,
+          (this.viewDefinition || view).sort || { criteria: [] }
+        ),
+      getRecord: (recordId) =>
+        this.frameStore
+          .get()
+          .records.find((record) => record.id === recordId),
     };
   }
 
@@ -6617,6 +8167,7 @@ class ProjectsPlugin extends obsidian.Plugin {
 
     this.registry = new ViewRegistry();
     this.registry.register(TableView);
+    this.registry.register(BoardView);
 
     this.registerView(
       PROJECTS_VIEW_TYPE,

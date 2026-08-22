@@ -240,6 +240,10 @@ class ProjectsView extends obsidian.ItemView {
       return;
     }
 
+    // The callbacks the views hold on to need the current colours and sort,
+    // not the ones the view was opened with.
+    this.viewDefinition = view;
+
     this.currentView.setConfig(view.config || {});
 
     const filter = view.filter || { conjunction: "and", conditions: [] };
@@ -284,7 +288,17 @@ class ProjectsView extends obsidian.ItemView {
         ),
       deleteProjectFieldConfig: (fieldName) =>
         this.settings.deleteFieldConfig(project.id, fieldName),
-      getRecordColor: (record) => getRecordColor(view.colors, record),
+      getRecordColor: (record) =>
+        getRecordColor((this.viewDefinition || view).colors, record),
+      sortRecords: (records) =>
+        sortRecords(
+          records,
+          (this.viewDefinition || view).sort || { criteria: [] }
+        ),
+      getRecord: (recordId) =>
+        this.frameStore
+          .get()
+          .records.find((record) => record.id === recordId),
     };
   }
 
