@@ -1,0 +1,1691 @@
+.projects--board {
+  display: flex;
+  column-gap: 8px;
+  align-items: flex-start;
+  margin: 8px;
+}
+
+.projects--board--column {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+  display: flex;
+  gap: var(--size-4-2);
+  flex-direction: column;
+  padding: var(--size-4-2);
+
+  --board-column-drag-accent: hsla(var(--interactive-accent-hsl), 0.3);
+  --board-column-drop-accent: hsla(var(--interactive-accent-hsl), 0.5);
+
+  &:has(.projects--board--card-placeholder) {
+    box-shadow: 0px 0px 8px 0px var(--board-column-drop-accent);
+    transition: box-shadow 150ms ease-in-out;
+  }
+}
+
+.projects--board--card {
+  background-color: var(--background-primary);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-2);
+}
+
+.projects--board--card:hover {
+  border: 1px solid var(--background-modifier-border-hover);
+}
+
+.projects--board--card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  min-height: 35px;
+  transition: all 150ms ease-in-out;
+
+  &:has(.projects--board--card-placeholder) {
+    background: var(--board-column-drop-accent) !important;
+  }
+}
+
+.projects--gallery--grid {
+  display: grid;
+  gap: 24px;
+}
+
+.projects--gallery--card {
+  background-color: var(--background-secondary);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  padding: 0;
+  margin: 0;
+}
+
+.projects--gallery--card:hover {
+  border: 1px solid var(--background-modifier-border-hover);
+}
+
+.projects--gallery--card__body {
+  padding: 8px;
+}
+
+.projects--gallery--card__media {
+  height: 180px;
+  border-top-left-radius: var(--radius-s);
+  border-top-right-radius: var(--radius-s);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.projects--gallery--card__media img {
+  width: 100%;
+  height: 100%;
+  border-top-left-radius: var(--radius-s);
+  border-top-right-radius: var(--radius-s);
+}
+
+.workspace-leaf-content[data-type=obsidian-projects] .view-content {
+  padding: 0;
+}
+
+.projects-embed {
+  height: 500px;
+  max-height: 80vh;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  margin: 8px 0;
+  resize: vertical;
+}
+
+.projects--popover {
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-s);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-5);
+  max-height: 95vh;
+}
+
+/*# sourceMappingURL=styles.css.map */
+/* Row drag-and-drop */
+.projects--row-drag-handle {
+  display: inline-block;
+  cursor: grab;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 100ms ease;
+  user-select: none;
+  padding: 0 1px;
+}
+
+.projects--row-drag-handle::before {
+  content: "⠿";
+}
+
+/* Show handle on row hover */
+[role="row"]:hover .projects--row-drag-handle {
+  opacity: 0.6;
+}
+
+[role="row"]:hover .projects--row-drag-handle:hover {
+  opacity: 1;
+  color: var(--text-normal);
+}
+
+/* During drag */
+.projects--table-rows-dnd {
+  display: contents;
+}
+
+[aria-grabbed="true"] {
+  opacity: 0.5;
+}
+
+/* ===== Tech Tree view (merged, retinted to match plugin theme vars) ===== */
+.workspace-leaf-content[data-type="tech-tree-view"] .view-content {
+	padding: 0;
+	overflow: hidden;
+}
+
+.workspace-leaf-content[data-type="tech-tree-view"] > .view-header {
+	display: flex !important;
+}
+
+.workspace-leaf-content[data-type="tech-tree-view"] .view-action.is-active {
+	color: var(--interactive-accent);
+	background-color: var(--background-modifier-hover);
+}
+
+.tech-tree-view-container {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	overflow: hidden;
+}
+
+.tech-tree-project-view {
+	display: flex;
+	flex-direction: column;
+}
+
+.tech-tree-project-toolbar {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tech-tree-project-toolbar__button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--radius-s);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.tech-tree-project-toolbar__button:hover:not(.is-disabled) {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.tech-tree-project-toolbar__button.is-disabled {
+	opacity: 0.35;
+	cursor: default;
+	pointer-events: none;
+}
+
+.tech-tree-project-toolbar__title {
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: 12px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.tech-tree-project-board-mount {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.tech-tree-shell {
+	/* Change palette, dotted-line thickness, and dash spacing here. */
+	--tech-tree-progress: #f97316;
+	--tech-tree-done: #22c55e;
+	--tech-tree-edge: #7c8490;
+	--tech-tree-quest: #60a5fa;
+	--tech-tree-necessary-path: #7c8490;
+	--tech-tree-dotted-line-width: 3px;
+	--tech-tree-dotted-edge-pattern: 1 9;
+	--tech-tree-canvas: var(--background-primary);
+	--tech-tree-card: var(--background-secondary);
+	--tech-tree-card-hover: var(--background-modifier-hover);
+	--tech-tree-card-text: var(--text-normal);
+	--tech-tree-muted-text: var(--text-muted);
+	contain: content;
+	width: 100%;
+	height: 100%;
+	position: relative;
+	background: var(--tech-tree-canvas);
+	color: var(--text-normal);
+}
+
+.tech-tree-shell.is-placing-node {
+	cursor: crosshair;
+}
+
+.tech-tree-empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	padding: 28px;
+	background: var(--background-primary);
+	color: var(--text-muted);
+}
+
+.tech-tree-picker__panel {
+	display: flex;
+	flex-direction: column;
+	width: min(840px, 100%);
+	max-height: min(630px, calc(100vh - 96px));
+	padding: 0 14px 16px;
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	border-radius: 14px;
+	background: #1b1b1b;
+	box-shadow: 0 24px 72px rgba(0, 0, 0, 0.42);
+	overflow: hidden;
+}
+
+.tech-tree-picker__panel h2 {
+	margin: 0;
+	color: var(--text-normal);
+	font-size: 0;
+	line-height: 0;
+}
+
+.tech-tree-picker__search {
+	width: 100%;
+	height: 52px;
+	margin: 0;
+	padding: 0 14px;
+	border: 0;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+	border-radius: 0;
+	background: transparent;
+	color: var(--text-normal);
+	font-size: 16px;
+	box-shadow: none;
+	outline: none;
+}
+
+.tech-tree-picker__search:focus {
+	box-shadow: none;
+}
+
+.tech-tree-picker__search::placeholder {
+	color: var(--text-faint);
+}
+
+.tech-tree-picker__list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 0;
+	max-height: min(530px, calc(100vh - 172px));
+	padding: 12px 2px 0;
+	overflow-y: auto;
+}
+
+.tech-tree-picker__item {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	width: 100%;
+	min-height: 54px;
+	padding: 8px 14px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-normal);
+	text-align: left;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease;
+}
+
+.tech-tree-picker__item span {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--text-normal);
+	font-size: 18px;
+	font-weight: 650;
+	line-height: 1.2;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tech-tree-picker__item--create {
+	margin: 10px 2px 0;
+	background: rgba(249, 115, 22, 0.1);
+	color: var(--tech-tree-progress);
+}
+
+.tech-tree-picker__item:hover,
+.tech-tree-picker__item:focus-visible {
+	background: var(--background-modifier-hover);
+	outline: none;
+}
+
+.tech-tree-picker__item small {
+	max-width: 100%;
+	margin-top: 4px;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: 14px;
+	line-height: 1.2;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tech-tree-picker__empty {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	justify-content: space-between;
+	margin: 16px 2px 0;
+	padding: 12px 14px;
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.04);
+}
+
+.tech-tree-picker__empty p {
+	margin: 0;
+}
+
+.tech-tree-picker__empty button {
+	padding: 6px 12px;
+	border-radius: 6px;
+}
+
+.tech-tree-suggest__title {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.tech-tree-suggest__note {
+	display: block;
+	margin-top: 2px;
+	color: var(--text-muted);
+	font-size: 12px;
+}
+
+.tech-tree-mode-toggle {
+	position: absolute;
+	top: 14px;
+	left: 50%;
+	z-index: 20;
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	transform: translateX(-50%);
+	pointer-events: auto;
+}
+
+.tech-tree-mode-toggle label,
+.tech-tree-placement-cancel-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 34px;
+	padding: 6px 12px;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 8px;
+	background: rgba(36, 40, 46, 0.92);
+	color: var(--tech-tree-card-text);
+	font-size: 13px;
+	font-weight: 650;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.tech-tree-placement-cancel-label {
+	color: var(--tech-tree-progress);
+	cursor: default;
+	white-space: nowrap;
+}
+
+.tech-tree-quest-toggle {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+}
+
+.tech-tree-quest-toggle__reason {
+	max-width: 220px;
+	color: #ff6b6b;
+	font-size: 11px;
+	font-weight: 650;
+	line-height: 1.2;
+	text-align: center;
+}
+
+.tech-tree-mode-toggle label.is-disabled {
+	opacity: 0.58;
+	cursor: default;
+}
+
+.tech-tree-mode-toggle input {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	accent-color: var(--tech-tree-progress);
+	cursor: pointer;
+}
+
+.tech-tree-mode-toggle label.is-disabled input {
+	cursor: default;
+}
+
+.tech-tree-board-toolbar {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	pointer-events: auto;
+}
+
+.tech-tree-focus-mode-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 34px;
+	padding: 6px 12px;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 8px;
+	background: rgba(36, 40, 46, 0.92);
+	color: var(--tech-tree-card-text);
+	font-size: 13px;
+	font-weight: 650;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.tech-tree-focus-mode-button:hover,
+.tech-tree-focus-mode-button:focus-visible {
+	border-color: rgba(96, 165, 250, 0.48);
+	background: rgba(96, 165, 250, 0.14);
+	outline: none;
+}
+
+.tech-tree-focus-mode-button.is-active {
+	border-color: rgba(249, 115, 22, 0.62);
+	background: rgba(249, 115, 22, 0.16);
+	color: var(--tech-tree-progress);
+}
+
+.react-flow {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	background: var(--tech-tree-canvas);
+	direction: ltr;
+}
+
+.react-flow__container,
+.react-flow__renderer,
+.react-flow__zoompane,
+.react-flow__selectionpane,
+.react-flow__viewport {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.react-flow__renderer {
+	z-index: 4;
+}
+
+.react-flow__zoompane {
+	z-index: 1;
+}
+
+.react-flow__selectionpane {
+	z-index: 5;
+}
+
+.react-flow__selection {
+	border: 1px solid rgba(96, 165, 250, 0.9);
+	background: rgba(96, 165, 250, 0.12);
+}
+
+.react-flow__nodesselection-rect {
+	border: 1px solid rgba(96, 165, 250, 0.85);
+	background: rgba(96, 165, 250, 0.08);
+}
+
+.tech-tree-drag-selection {
+	position: absolute;
+	z-index: 18;
+	border: 1px solid rgba(96, 165, 250, 0.9);
+	background: rgba(96, 165, 250, 0.12);
+	pointer-events: none;
+}
+
+.react-flow__viewport {
+	z-index: 2;
+	pointer-events: none;
+	transform-origin: 0 0;
+}
+
+.react-flow__pane {
+	z-index: 1;
+	cursor: grab;
+}
+
+.react-flow__pane.dragging {
+	cursor: grabbing;
+}
+
+.tech-tree-origin-background {
+	position: absolute;
+	left: -250px;
+	top: -250px;
+	z-index: 0;
+	width: 500px;
+	height: 500px;
+	pointer-events: none;
+	user-select: none;
+	opacity: 0.14;
+}
+
+.tech-tree-origin-background img {
+	display: block;
+	width: 500px;
+	height: 500px;
+	pointer-events: none;
+}
+
+.react-flow__edges {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.react-flow__edges svg {
+	position: absolute;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.react-flow__nodes {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 2;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.react-flow__edge {
+	pointer-events: visibleStroke;
+}
+
+.react-flow__edge-path,
+.react-flow__connection-path {
+	stroke: var(--tech-tree-edge);
+	stroke-width: 2.5;
+	fill: none;
+}
+
+/* Edge body scenarios. Arrow-head colors are configured in EDGE_MARKER_COLORS in src/TechTreeView.tsx. */
+.react-flow__edge.tech-tree-edge.is-progress .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-complete-pending .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-undone-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-done-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-done-to-undone .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-goal-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-done-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-done-to-undone .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-undone-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-active-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-locked-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-necessary-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-necessary-chain .react-flow__edge-path {
+	stroke-width: var(--tech-tree-dotted-line-width);
+	stroke-dasharray: var(--tech-tree-dotted-edge-pattern);
+	stroke-linecap: round;
+	opacity: 0.92;
+}
+
+.react-flow__edge.tech-tree-edge.is-progress .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-undone-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-necessary-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-necessary-chain .react-flow__edge-path {
+	stroke: var(--tech-tree-edge);
+}
+
+.react-flow__edge.tech-tree-edge.is-complete-pending .react-flow__edge-path {
+	stroke: var(--tech-tree-edge);
+}
+
+.react-flow__edge.tech-tree-edge.is-quest-done-to-undone .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-locked-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-undone-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-goal-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-path .react-flow__edge-path {
+	stroke: var(--tech-tree-edge);
+}
+
+.react-flow__edge.tech-tree-edge.is-quest-active-path .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-done-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-done-to-done .react-flow__edge-path,
+.react-flow__edge.tech-tree-edge.is-quest-medium-done-to-undone .react-flow__edge-path {
+	stroke: var(--tech-tree-quest);
+}
+
+.react-flow__edge.tech-tree-edge.is-complete .react-flow__edge-path {
+	stroke: var(--tech-tree-done);
+	stroke-width: 3;
+	stroke-dasharray: none;
+	stroke-linecap: butt;
+	opacity: 1;
+}
+
+.react-flow__edge.tech-tree-edge.is-necessary-complete .react-flow__edge-path {
+	stroke: var(--tech-tree-done);
+	stroke-width: 3;
+	stroke-dasharray: none;
+	stroke-linecap: butt;
+	opacity: 1;
+}
+
+.react-flow__edge.tech-tree-edge.is-necessary-path {
+	z-index: 5000;
+}
+
+.react-flow__edge.tech-tree-edge.is-necessary-chain {
+	z-index: 4000;
+}
+
+.react-flow__edge.tech-tree-edge.is-necessary-complete {
+	z-index: 6000;
+}
+
+.react-flow__edge.tech-tree-edge.is-priority-path {
+	z-index: 7000;
+}
+
+.react-flow__edge.tech-tree-edge.is-priority-path .react-flow__edge-path {
+	stroke: var(--tech-tree-progress);
+	stroke-width: 4;
+	stroke-dasharray: var(--tech-tree-dotted-edge-pattern);
+	stroke-linecap: round;
+	opacity: 1;
+	filter: drop-shadow(0 0 5px rgba(249, 115, 22, 0.95)) drop-shadow(0 0 12px rgba(249, 115, 22, 0.48));
+}
+
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:focus .react-flow__edge-path {
+	stroke-width: 4;
+}
+
+.react-flow__edgeupdater {
+	cursor: grab;
+	fill: transparent;
+	stroke: transparent;
+	stroke-width: 2;
+	transition: fill 120ms ease, stroke 120ms ease;
+}
+
+.react-flow__edge:hover .react-flow__edgeupdater,
+.react-flow__edge.selected .react-flow__edgeupdater,
+.react-flow__edge.updating .react-flow__edgeupdater {
+	fill: rgba(165, 173, 186, 0.18);
+	stroke: rgba(165, 173, 186, 0.72);
+}
+
+.react-flow__edgeupdater:hover {
+	cursor: grabbing;
+	fill: rgba(249, 115, 22, 0.2);
+	stroke: var(--tech-tree-progress);
+}
+
+.react-flow__edge.is-hover-source .react-flow__edgeupdater-source,
+.react-flow__edge.is-hover-target .react-flow__edgeupdater-target {
+	fill: rgba(96, 165, 250, 0.22);
+	stroke: rgba(147, 197, 253, 0.95);
+}
+
+.react-flow__node {
+	position: absolute;
+	box-sizing: border-box;
+	cursor: default;
+	pointer-events: all;
+	user-select: none;
+	transform-origin: 0 0;
+}
+
+.react-flow__node.dragging {
+	cursor: grabbing;
+}
+
+.react-flow__handle {
+	position: absolute;
+	z-index: 5;
+	width: 36px;
+	height: 36px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	pointer-events: all;
+	cursor: crosshair;
+	opacity: 1;
+}
+
+.react-flow__handle-left {
+	top: 50%;
+	left: -18px;
+	transform: translateY(-50%);
+}
+
+.react-flow__handle-right {
+	top: 50%;
+	right: -18px;
+	transform: translateY(-50%);
+}
+
+.react-flow__handle-top {
+	top: -18px;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.react-flow__handle-bottom {
+	bottom: -18px;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.react-flow__handle::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 12px;
+	height: 12px;
+	border: 1px solid var(--tech-tree-canvas);
+	border-radius: 999px;
+	background: #7c8490;
+	opacity: 0;
+	transform: translate(-50%, -50%);
+	transition: opacity 120ms ease, background 120ms ease, width 120ms ease, height 120ms ease, border-color 120ms ease;
+}
+
+.react-flow__node:hover .react-flow__handle::after {
+	width: 16px;
+	height: 16px;
+	opacity: 0.85;
+}
+
+.react-flow__handle:hover::after,
+.react-flow__handle.connectingfrom::after,
+.react-flow__handle.connectingto::after,
+.react-flow__handle.valid::after {
+	width: 22px;
+	height: 22px;
+	border-color: rgba(255, 255, 255, 0.72);
+	opacity: 1;
+}
+
+.react-flow__handle-valid {
+	background: transparent;
+}
+
+.react-flow__handle-valid::after,
+.react-flow__handle.valid::after {
+	background: var(--tech-tree-progress);
+}
+
+.tech-tree-port {
+	background: transparent;
+	opacity: 1;
+}
+
+.tech-tree-viewport-controls {
+	position: absolute;
+	top: 148px;
+	right: 8px;
+	bottom: 56px;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	pointer-events: auto;
+}
+
+.tech-tree-zoom-slider {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: clamp(132px, calc(100% - 54px), 340px);
+	padding: 8px 0;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 8px;
+	background: rgba(36, 40, 46, 0.92);
+	color: var(--tech-tree-muted-text);
+	box-shadow: none;
+	cursor: default;
+}
+
+.tech-tree-zoom-slider__mark {
+	position: absolute;
+	left: 0;
+	width: 100%;
+	color: var(--tech-tree-muted-text);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1;
+	text-align: center;
+	user-select: none;
+}
+
+.tech-tree-zoom-slider__mark:first-child {
+	top: 8px;
+}
+
+.tech-tree-zoom-slider__mark:last-child {
+	bottom: 8px;
+}
+
+.tech-tree-zoom-slider input[type="range"] {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 164px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--tech-tree-quest);
+	background: transparent;
+	cursor: pointer;
+	transform: translate(-50%, -50%) rotate(-90deg);
+	transform-origin: center;
+}
+
+.tech-tree-zoom-slider input[type="range"]:focus-visible {
+	outline: 2px solid rgba(96, 165, 250, 0.52);
+	outline-offset: 3px;
+}
+
+.tech-tree-fit-view-button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 8px;
+	background: rgba(36, 40, 46, 0.92);
+	color: var(--tech-tree-card-text);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.tech-tree-sticky-note-toggle {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 8px;
+	background: rgba(36, 40, 46, 0.92);
+	color: var(--tech-tree-card-text);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.tech-tree-sticky-note-toggle.has-content::before {
+	content: "";
+	position: absolute;
+	bottom: 5px;
+	left: calc(50% - 3px);
+	width: 6px;
+	height: 3px;
+	border-radius: 999px;
+	background: var(--tech-tree-progress);
+	box-shadow: 0 0 5px rgba(249, 115, 22, 0.95), 0 0 10px rgba(249, 115, 22, 0.42);
+	pointer-events: none;
+}
+
+.tech-tree-sticky-note-toggle.is-active {
+	border-color: rgba(249, 115, 22, 0.62);
+	background: rgba(249, 115, 22, 0.16);
+	color: var(--tech-tree-progress);
+}
+
+.tech-tree-fit-view-button:hover,
+.tech-tree-fit-view-button:focus-visible,
+.tech-tree-sticky-note-toggle:hover,
+.tech-tree-sticky-note-toggle:focus-visible {
+	border-color: rgba(96, 165, 250, 0.48);
+	background: rgba(96, 165, 250, 0.14);
+	color: var(--tech-tree-card-text);
+	outline: none;
+}
+
+.tech-tree-sticky-note-toggle.is-active:hover,
+.tech-tree-sticky-note-toggle.is-active:focus-visible {
+	border-color: rgba(249, 115, 22, 0.74);
+	background: rgba(249, 115, 22, 0.22);
+	color: var(--tech-tree-progress);
+}
+
+.tech-tree-sticky-note-icon,
+.tech-tree-fit-view-icon {
+	display: block;
+	width: 17px;
+	height: 17px;
+}
+
+.tech-tree-sticky-note {
+	position: absolute;
+	z-index: 24;
+	display: flex;
+	flex-direction: column;
+	width: min(300px, calc(100% - 24px));
+	height: min(320px, calc(100% - 24px));
+	min-height: 220px;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 8px;
+	background: #161a20;
+	color: #f2f5f8;
+	box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+	overflow: hidden;
+	pointer-events: auto;
+	contain: layout paint;
+}
+
+.tech-tree-sticky-note.is-dragging {
+	box-shadow: 0 22px 54px rgba(0, 0, 0, 0.46);
+}
+
+.tech-tree-sticky-note__header {
+	display: flex;
+	flex: 0 0 34px;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 0 10px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+	background: #20252d;
+	color: #c8d0dc;
+	font-size: 12px;
+	font-weight: 650;
+	line-height: 1;
+	cursor: grab;
+	user-select: none;
+	touch-action: none;
+}
+
+.tech-tree-sticky-note.is-dragging .tech-tree-sticky-note__header {
+	cursor: grabbing;
+}
+
+.tech-tree-sticky-note__grip {
+	flex: 0 0 auto;
+	width: 18px;
+	height: 18px;
+	color: rgba(200, 208, 220, 0.5);
+}
+
+.tech-tree-sticky-note__header span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tech-tree-sticky-note__textarea {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	padding: 12px;
+	border: 0;
+	border-radius: 0;
+	background: #12161c;
+	color: #edf2f7;
+	font-family: var(--font-text);
+	font-size: 13px;
+	line-height: 1.45;
+	resize: none;
+	outline: none;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tech-tree-sticky-note__textarea::placeholder {
+	color: rgba(165, 173, 186, 0.68);
+}
+
+.tech-tree-sticky-note__textarea:focus {
+	background: #10141a;
+	box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.26);
+}
+
+.react-flow__minimap {
+	background: #23262a;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.react-flow__attribution {
+	display: none;
+}
+
+.tech-tree-node {
+	border-color: var(--background-modifier-border);
+	--tech-tree-node-border-color: transparent;
+	--tech-tree-node-border-width: 3px;
+	--tech-tree-node-fill: var(--tech-tree-card);
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-width: 320px;
+	min-height: 130px;
+	padding: 10px 16px 16px 34px;
+	border: var(--tech-tree-node-border-width) solid var(--tech-tree-node-border-color);
+	border-radius: 10px;
+	background: var(--tech-tree-node-fill);
+	color: var(--tech-tree-card-text);
+	overflow: visible;
+	transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+
+.tech-tree-node > :not(.react-flow__handle):not(.react-flow__resize-control):not(.tech-tree-node__priority-order):not(.tech-tree-node__board-link) {
+	position: relative;
+	z-index: 2;
+}
+
+.tech-tree-node.is-locked {
+	opacity: 1;
+	cursor: default;
+}
+
+.tech-tree-node.is-locked::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	border-radius: inherit;
+	background: rgba(17, 19, 24, 0.28);
+	pointer-events: none;
+}
+
+.tech-tree-node.is-locked > :not(.tech-tree-node__lock) {
+	opacity: 0.62;
+}
+
+.tech-tree-node.is-locked .tech-tree-node__lock {
+	opacity: 1;
+	z-index: 20;
+}
+
+.tech-tree-node.is-locked .react-flow__handle,
+.tech-tree-node.is-locked .tech-tree-node__done,
+.tech-tree-node.is-locked .tech-tree-node__priority,
+.tech-tree-node.is-locked .tech-tree-node__priority-order,
+.tech-tree-node.is-locked .tech-tree-note,
+.tech-tree-node.is-locked .tech-tree-node__resize-handle {
+	pointer-events: none;
+}
+
+.tech-tree-node:hover {
+	--tech-tree-node-fill: var(--tech-tree-card-hover);
+	background: var(--tech-tree-node-fill);
+}
+
+.tech-tree-node__board-link {
+	position: absolute;
+	top: -25px;
+	left: 50%;
+	z-index: 8;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: max-content;
+	max-width: calc(100% - 32px);
+	height: auto;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	appearance: none;
+	background: transparent !important;
+	background-color: transparent !important;
+	background-image: none !important;
+	color: var(--tech-tree-quest);
+	font-size: 13px;
+	font-weight: 650;
+	line-height: 1.2;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	box-shadow: none !important;
+	cursor: pointer;
+	transform: translateX(-50%);
+}
+
+.tech-tree-node__board-link:hover,
+.tech-tree-node__board-link:focus-visible {
+	background: transparent !important;
+	background-color: transparent !important;
+	color: #93c5fd;
+	outline: none;
+	box-shadow: none !important;
+}
+
+.tech-tree-node.is-locked:hover {
+	--tech-tree-node-fill: var(--tech-tree-card);
+	background: var(--tech-tree-node-fill);
+}
+
+.tech-tree-node.has-checked-neighbor {
+	--tech-tree-node-border-color: var(--tech-tree-progress);
+}
+
+.tech-tree-node.is-completed {
+	--tech-tree-node-border-color: var(--tech-tree-done);
+	--tech-tree-node-fill: #2b2825;
+	background: var(--tech-tree-node-fill);
+	color: var(--tech-tree-card-text);
+	opacity: 1;
+}
+
+.tech-tree-node.is-priority-quest.is-unlocked:not(.is-completed) {
+	--tech-tree-node-border-color: var(--tech-tree-quest);
+	border-style: dotted;
+	border-width: var(--tech-tree-dotted-line-width);
+}
+
+.tech-tree-node.is-priority-quest.is-locked:not(.is-completed) {
+	--tech-tree-node-border-color: var(--tech-tree-quest);
+	border-style: dotted;
+	border-width: var(--tech-tree-dotted-line-width);
+}
+
+.tech-tree-node.is-priority-quest.is-locked.has-quest-prerequisite:not(.is-completed) {
+	--tech-tree-node-border-color: var(--tech-tree-edge);
+	border-style: dotted;
+	border-width: var(--tech-tree-dotted-line-width);
+}
+
+.tech-tree-node.is-priority-quest.is-completed {
+	--tech-tree-node-border-color: var(--tech-tree-quest);
+	--tech-tree-node-fill: #202a34;
+	border-style: dotted;
+	border-width: var(--tech-tree-dotted-line-width);
+	background: var(--tech-tree-node-fill);
+}
+
+.tech-tree-node.is-priority-necessary.is-unlocked:not(.is-completed) {
+	--tech-tree-node-border-color: var(--tech-tree-progress);
+	border-style: dotted;
+	border-width: var(--tech-tree-dotted-line-width);
+}
+
+.tech-tree-node.is-priority-necessary.is-unlocked.has-checked-neighbor:not(.is-completed) {
+	--tech-tree-node-border-color: var(--tech-tree-progress);
+	border-style: solid;
+	border-width: var(--tech-tree-dotted-line-width);
+}
+
+.tech-tree-node.is-priority-necessary.is-locked:not(.is-completed) {
+	--tech-tree-node-border-color: var(--tech-tree-progress);
+	border-style: dotted;
+	border-width: var(--tech-tree-dotted-line-width);
+}
+
+.tech-tree-node.is-placement-preview {
+	--tech-tree-node-border-color: var(--tech-tree-progress);
+	border-style: dashed;
+	opacity: 0.76;
+	pointer-events: none;
+}
+
+.tech-tree-node.is-placement-preview .tech-tree-node__header {
+	opacity: 0.58;
+}
+
+.tech-tree-node__header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: calc(100% + 24px);
+	min-height: 32px;
+	margin-left: -24px;
+}
+
+.tech-tree-node__drag-handle {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 30px;
+	color: rgba(165, 173, 186, 0.36);
+	cursor: grab;
+	touch-action: none;
+	transition: color 120ms ease, transform 120ms ease;
+}
+
+.tech-tree-node__drag-handle:hover,
+.react-flow__node.selected .tech-tree-node__drag-handle {
+	color: rgba(165, 173, 186, 0.72);
+}
+
+.tech-tree-node__drag-handle:active {
+	cursor: grabbing;
+	transform: translateY(1px);
+}
+
+.tech-tree-node.is-locked .tech-tree-node__drag-handle {
+	cursor: grab;
+	pointer-events: all;
+}
+
+.tech-tree-node__drag-icon {
+	width: 24px;
+	height: 24px;
+}
+
+.tech-tree-node__done {
+	position: relative;
+	display: inline-flex;
+	flex: 0 0 30px;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	aspect-ratio: 1;
+	margin-left: auto;
+	cursor: pointer;
+}
+
+.tech-tree-node__done input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.tech-tree-node__done input:disabled {
+	cursor: default;
+}
+
+.tech-tree-node__done span {
+	position: relative;
+	width: 20px;
+	height: 20px;
+	border: 2px solid var(--tech-tree-muted-text);
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.18);
+	transition: background 120ms ease, border-color 120ms ease;
+}
+
+.tech-tree-node__done input:checked + span {
+	border-color: var(--tech-tree-done);
+	background: var(--tech-tree-done);
+}
+
+.tech-tree-node.is-priority-quest .tech-tree-node__done input:checked + span {
+	border-color: var(--tech-tree-quest);
+	background: var(--tech-tree-quest);
+}
+
+.tech-tree-node__done input:checked + span::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 42%;
+	height: 24%;
+	border-bottom: 2px solid #111318;
+	border-left: 2px solid #111318;
+	transform: translate(-45%, -62%) rotate(-45deg);
+	transform-origin: 35% 50%;
+}
+
+.tech-tree-node__lock {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 54px;
+	height: 54px;
+	border-radius: 999px;
+	background: rgba(5, 5, 5, 0.42);
+	opacity: 1;
+	pointer-events: none;
+	transform: translate(-50%, -50%);
+	z-index: 12;
+}
+
+.tech-tree-node__lock span {
+	position: relative;
+	display: block;
+	width: 22px;
+	height: 17px;
+	margin-top: 8px;
+	border-radius: 5px;
+	background: #050505;
+}
+
+.tech-tree-node__lock span::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: -13px;
+	width: 14px;
+	height: 15px;
+	border: 4px solid #050505;
+	border-bottom: 0;
+	border-radius: 16px 16px 0 0;
+	box-sizing: border-box;
+	transform: translateX(-50%);
+}
+
+.tech-tree-node__lock span::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 6px;
+	width: 8px;
+	height: 10px;
+	background:
+		radial-gradient(circle at 50% 3px, #fff 0 3px, transparent 3.5px),
+		linear-gradient(#fff, #fff) center 6px / 4px 6px no-repeat;
+	transform: translateX(-50%);
+}
+
+.tech-tree-note {
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+	max-height: 100%;
+	padding-top: 12px;
+	outline: none;
+	color: inherit;
+	font-size: 28px;
+	line-height: 1.12;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	overflow-y: auto;
+	cursor: text;
+	user-select: text;
+}
+
+.tech-tree-node__body {
+	display: flex;
+	flex: 1;
+	align-items: stretch;
+	min-width: 0;
+	min-height: 0;
+	padding-right: 28px;
+	padding-bottom: 8px;
+	overflow: hidden;
+}
+
+.tech-tree-node.is-locked .tech-tree-note {
+	cursor: default;
+}
+
+.tech-tree-node__priority {
+	display: inline-flex;
+	flex: 1 1 auto;
+	max-width: 146px;
+}
+
+.tech-tree-node__priority select {
+	width: 100%;
+	max-width: 100%;
+	height: 32px;
+	padding: 0 28px 0 12px;
+	border: 2px solid rgba(147, 197, 253, 0.24);
+	border-radius: 8px;
+	background-color: rgba(17, 24, 39, 0.72);
+	color: var(--tech-tree-card-text);
+	font-size: 12px;
+	font-weight: 650;
+	cursor: pointer;
+	color-scheme: dark;
+}
+
+.tech-tree-node__priority select:focus-visible {
+	border-color: var(--tech-tree-quest);
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22);
+}
+
+.tech-tree-node__priority select option {
+	background: #222831;
+	color: #f2f5f8;
+}
+
+.tech-tree-node__priority select option:checked {
+	background: #34475f;
+	color: #ffffff;
+}
+
+.tech-tree-node__priority select:disabled {
+	opacity: 0.74;
+	cursor: default;
+}
+
+.tech-tree-node__priority-order {
+	position: absolute;
+	right: 14px;
+	bottom: 10px;
+	z-index: 4;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 22px;
+}
+
+.tech-tree-node__priority-order input {
+	width: 24px;
+	height: 22px;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.13);
+	color: rgba(255, 255, 255, 0.88);
+	font-size: 12px;
+	font-weight: 650;
+	line-height: 1;
+	text-align: center;
+	-moz-appearance: textfield;
+}
+
+.tech-tree-node__priority-order input::-webkit-inner-spin-button,
+.tech-tree-node__priority-order input::-webkit-outer-spin-button {
+	margin: 0;
+	-webkit-appearance: none;
+}
+
+.tech-tree-node__priority-order input:focus-visible {
+	border-color: var(--tech-tree-progress);
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
+}
+
+.tech-tree-node__priority-order input:disabled {
+	opacity: 0.74;
+	cursor: default;
+}
+
+.tech-tree-node__resize-line {
+	border-color: rgba(165, 173, 186, 0.85);
+	pointer-events: none;
+}
+
+.tech-tree-node__resize-handle {
+	width: 12px;
+	height: 12px;
+	border: 2px solid var(--tech-tree-canvas);
+	border-radius: 999px;
+	background: var(--tech-tree-muted-text);
+	opacity: 0;
+	pointer-events: all;
+	transition: opacity 120ms ease, background 120ms ease, transform 120ms ease;
+}
+
+.react-flow__node:hover .tech-tree-node__resize-handle,
+.react-flow__node.selected .tech-tree-node__resize-handle {
+	opacity: 1;
+}
+
+.tech-tree-node__resize-handle:hover {
+	background: var(--tech-tree-progress);
+	transform: scale(1.1);
+}
+
+.react-flow__resize-control {
+	position: absolute;
+}
+
+.react-flow__resize-control.left,
+.react-flow__resize-control.right {
+	cursor: ew-resize;
+}
+
+.react-flow__resize-control.top,
+.react-flow__resize-control.bottom {
+	cursor: ns-resize;
+}
+
+.react-flow__resize-control.top.left,
+.react-flow__resize-control.bottom.right {
+	cursor: nwse-resize;
+}
+
+.react-flow__resize-control.bottom.left,
+.react-flow__resize-control.top.right {
+	cursor: nesw-resize;
+}
+
+.react-flow__resize-control.handle {
+	translate: -50% -50%;
+}
+
+.react-flow__resize-control.handle.left {
+	left: 0;
+	top: 50%;
+}
+
+.react-flow__resize-control.handle.right {
+	left: 100%;
+	top: 50%;
+}
+
+.react-flow__resize-control.handle.top {
+	left: 50%;
+	top: 0;
+}
+
+.react-flow__resize-control.handle.bottom {
+	left: 50%;
+	top: 100%;
+}
+
+.react-flow__resize-control.handle.top.left,
+.react-flow__resize-control.handle.bottom.left {
+	left: 0;
+}
+
+.react-flow__resize-control.handle.top.right,
+.react-flow__resize-control.handle.bottom.right {
+	left: 100%;
+}
+
+.react-flow__resize-control.line {
+	border-width: 0;
+	border-style: solid;
+}
+
+.react-flow__resize-control.line.left,
+.react-flow__resize-control.line.right {
+	top: 0;
+	width: 1px;
+	height: 100%;
+	transform: translate(-50%, 0);
+}
+
+.react-flow__resize-control.line.left {
+	left: 0;
+	border-left-width: 1px;
+}
+
+.react-flow__resize-control.line.right {
+	left: 100%;
+	border-right-width: 1px;
+}
+
+.react-flow__resize-control.line.top,
+.react-flow__resize-control.line.bottom {
+	left: 0;
+	width: 100%;
+	height: 1px;
+	transform: translate(0, -50%);
+}
+
+.react-flow__resize-control.line.top {
+	top: 0;
+	border-top-width: 1px;
+}
+
+.react-flow__resize-control.line.bottom {
+	top: 100%;
+	border-bottom-width: 1px;
+}
+
+.tech-tree-pane-menu {
+	position: absolute;
+	z-index: 20;
+	min-width: 120px;
+	padding: 6px;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 6px;
+	background: #25292f;
+	box-shadow: 0 14px 34px rgba(0, 0, 0, 0.36);
+}
+
+.tech-tree-pane-menu button {
+	width: 100%;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--tech-tree-card-text);
+	text-align: left;
+	cursor: pointer;
+}
+
+.tech-tree-pane-menu button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.tech-tree-pane-menu button.tech-tree-pane-menu__danger {
+	color: #ff6b6b;
+}
+
+.tech-tree-pane-menu button.tech-tree-pane-menu__danger:not(:disabled):hover {
+	background: rgba(255, 107, 107, 0.14);
+	color: #ff8a8a;
+}
+
+.tech-tree-pane-menu button:not(:disabled):hover,
+.tech-tree-pane-menu button:focus-visible {
+	background: rgba(255, 255, 255, 0.08);
+	outline: none;
+}

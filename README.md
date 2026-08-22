@@ -1,0 +1,45 @@
+# Projects for Obsidian
+
+A rewrite of the [Projects](https://github.com/marcusolsson/obsidian-projects)
+plugin in plain JavaScript. No frameworks, no bundler, no dependencies: the
+plugin is written as a set of small source files that are concatenated into the
+`main.js` Obsidian loads.
+
+The settings format of the original plugin (`data.json`, version 2) is kept, so
+an existing vault keeps its projects, views, filters, sorts and colors.
+
+## What works so far
+
+- Projects backed by a folder or a tag, with excluded notes and a size limit.
+- Note front matter read into typed fields, and written back on edit.
+- Filters, sorting and color rules per view.
+- The table view: typed cells, editing, column and row ordering, resizing,
+  hiding and pinning columns, adding and removing fields and notes.
+- Creating notes from templates, and project/view management from the toolbar.
+
+Board, calendar, gallery and the tech tree view are being added one at a time.
+
+## Layout
+
+```
+build.js                 concatenates src/ into main.js
+src/core/                DOM helpers, observable store, YAML, front matter, dates
+src/data/                fields, records, data frames, file system, data sources
+src/settings/            settings shape, migrations, settings store
+src/app/                 the view that hosts a project: toolbar, dialogs, wiring
+src/views/table/         the table view
+tests/run.js             tests for the parts that don't need Obsidian
+```
+
+Every file is loaded into one shared scope, in the order listed in `build.js`,
+so anything declared in a file is available to the files after it.
+
+## Developing
+
+```sh
+node build.js     # write main.js
+node tests/run.js # run the tests
+```
+
+To try it in a vault, copy `main.js`, `manifest.json` and `styles.css` into
+`<vault>/.obsidian/plugins/obsidian-projects/`.

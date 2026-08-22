@@ -1,0 +1,233 @@
+{
+  "version": 2,
+  "projects": [
+    {
+      "fieldConfig": {
+        "status": {
+          "options": [
+            "test column",
+            "another test",
+            "does it xork ?",
+            "embed?"
+          ]
+        },
+        "due": {
+          "time": true
+        },
+        "name": {
+          "richText": true,
+          "wrapText": true
+        },
+        "test text field": {
+          "richText": true,
+          "wrapText": false
+        },
+        "image": {
+          "wrapText": false
+        }
+      },
+      "defaultName": "",
+      "templates": [],
+      "excludedNotes": [],
+      "isDefault": false,
+      "dataSource": {
+        "kind": "folder",
+        "config": {
+          "path": "Projects - Demo Project",
+          "recursive": false
+        }
+      },
+      "newNotesFolder": "",
+      "views": [
+        {
+          "config": {
+            "fieldConfig": {
+              "name": {
+                "width": 360
+              },
+              "path": {
+                "hide": true
+              }
+            },
+            "orderFields": [
+              "name",
+              "due",
+              "image",
+              "published",
+              "status",
+              "tags",
+              "test text field",
+              "weight"
+            ],
+            "orderRecords": [
+              "Projects - Demo Project/5 Mistakes I Made When I Started Using Obsidian.md",
+              "Projects - Demo Project/date test.md",
+              "Projects - Demo Project/stuff.md",
+              "Projects - Demo Project/The Easiest Way to Start Taking Notes.md",
+              "Projects - Demo Project/What I Learned From Taking 15,000 Notes.md",
+              "Projects - Demo Project/The Best Notes You'll Ever Make.md",
+              "Projects - Demo Project/Why You Should Be Taking More Notes.md"
+            ]
+          },
+          "filter": {
+            "conjunction": "and",
+            "conditions": []
+          },
+          "colors": {
+            "conditions": []
+          },
+          "sort": {
+            "criteria": [
+              {
+                "field": "name",
+                "order": "desc",
+                "enabled": true
+              },
+              {
+                "field": "path",
+                "order": "desc",
+                "enabled": true
+              }
+            ]
+          },
+          "name": "Table",
+          "id": "8fb67780-9aa0-4f48-882d-20373605ceb1",
+          "type": "table"
+        },
+        {
+          "config": {
+            "orderSyncField": "weight",
+            "groupByField": "status",
+            "columns": {
+              "No status": {
+                "weight": 0,
+                "records": [
+                  "Projects - Demo Project/date test.md"
+                ]
+              },
+              "does it xork ?": {
+                "weight": 1
+              },
+              "Backlog": {
+                "weight": 2,
+                "records": [
+                  "Projects - Demo Project/What I Learned From Taking 15,000 Notes.md",
+                  "Projects - Demo Project/5 Mistakes I Made When I Started Using Obsidian.md"
+                ]
+              },
+              "Doing": {
+                "weight": 3
+              },
+              "Done": {
+                "records": [
+                  "Projects - Demo Project/The Easiest Way to Start Taking Notes.md",
+                  "Projects - Demo Project/The Best Notes You'll Ever Make.md"
+                ],
+                "weight": 4
+              },
+              "test column": {
+                "weight": 5
+              },
+              "another test": {
+                "weight": 6
+              },
+              "embed?": {
+                "weight": 7
+              }
+            }
+          },
+          "filter": {
+            "conjunction": "and",
+            "conditions": []
+          },
+          "colors": {
+            "conditions": []
+          },
+          "sort": {
+            "criteria": []
+          },
+          "name": "Board",
+          "id": "586acf29-b6d9-4ed5-84d3-e5bdb39e7552",
+          "type": "board"
+        },
+        {
+          "config": {
+            "interval": "month",
+            "dateField": "due",
+            "checkField": "published"
+          },
+          "filter": {
+            "conjunction": "and",
+            "conditions": []
+          },
+          "colors": {
+            "conditions": []
+          },
+          "sort": {
+            "criteria": []
+          },
+          "name": "Calendar",
+          "id": "b4fa15c5-3ff3-43e0-a513-9e16502ea881",
+          "type": "calendar"
+        },
+        {
+          "config": {
+            "coverField": "image"
+          },
+          "filter": {
+            "conjunction": "and",
+            "conditions": []
+          },
+          "colors": {
+            "conditions": []
+          },
+          "sort": {
+            "criteria": []
+          },
+          "name": "Gallery",
+          "id": "7629761e-0aaa-48af-a61b-4b7cd5fb1835",
+          "type": "gallery"
+        },
+        {
+          "config": {
+            "boardPath": "Projects - Demo Project/truth 1.canvas",
+            "boardHistory": [
+              "Projects - Demo Project/truth 1.canvas",
+              "Projects - Demo Project/eeeeee.canvas"
+            ],
+            "boardHistoryIndex": 0
+          },
+          "filter": {
+            "conjunction": "and",
+            "conditions": []
+          },
+          "colors": {
+            "conditions": []
+          },
+          "sort": {
+            "criteria": []
+          },
+          "id": "78deb511-1dfa-4019-8ded-62caf3840df8",
+          "name": "Test Tree",
+          "type": "techtree"
+        }
+      ],
+      "name": "Demo project",
+      "id": "20404aca-1034-448c-a9d9-e61169d31833",
+      "path": "Projects - Demo Project"
+    }
+  ],
+  "archives": [],
+  "preferences": {
+    "projectSizeLimit": 1000,
+    "frontmatter": {
+      "quoteStrings": "PLAIN"
+    },
+    "locale": {
+      "firstDayOfWeek": "default",
+      "clockFormat": "12"
+    },
+    "commands": [],
+    "linkBehavior": "open-editor"
+  }
+}

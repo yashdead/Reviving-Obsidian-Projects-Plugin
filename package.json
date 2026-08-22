@@ -1,0 +1,11 @@
+{
+  "name": "obsidian-projects",
+  "version": "2.0.0",
+  "description": "Plain text project planning for Obsidian, in plain JavaScript.",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js && node --check main.js",
+    "test": "node tests/run.js"
+  }
+}
