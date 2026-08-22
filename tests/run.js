@@ -59,6 +59,13 @@ const api = load([
   "DEFAULT_PREFERENCES",
   "getBoardColumns",
   "NO_STATUS",
+  "computeDateInterval",
+  "generateDates",
+  "chunkDates",
+  "groupRecordsByDate",
+  "addInterval",
+  "subtractInterval",
+  "formatDate",
 ]);
 
 const tests = [];
@@ -544,6 +551,78 @@ test("collapses the columns the view says are collapsed", () => {
   assert.strictEqual(
     columns.find((column) => column.id === "Doing").collapse,
     false
+  );
+});
+
+/*
+ * The dates of the calendar.
+ */
+
+test("shows whole weeks for a month, and pads the first and last week", () => {
+  // A Sunday-first week containing March 2024, which starts on a Friday.
+  const [from, to] = api.computeDateInterval(new Date(2024, 2, 17), "month", 0);
+
+  assert.strictEqual(api.formatDate(from), "2024-02-25");
+  assert.strictEqual(api.formatDate(to), "2024-04-06");
+
+  const dates = api.generateDates([from, to]);
+
+  assert.strictEqual(dates.length, 42);
+  assert.strictEqual(api.chunkDates(dates, 7).length, 6);
+});
+
+test("starts the week on the configured day", () => {
+  const sunday = api.computeDateInterval(new Date(2024, 2, 20), "week", 0);
+  const monday = api.computeDateInterval(new Date(2024, 2, 20), "week", 1);
+
+  assert.deepEqual(sunday.map(api.formatDate), ["2024-03-17", "2024-03-23"]);
+  assert.deepEqual(monday.map(api.formatDate), ["2024-03-18", "2024-03-24"]);
+});
+
+test("shows the shorter intervals as they are named", () => {
+  const anchor = new Date(2024, 2, 20);
+
+  assert.deepEqual(
+    api.computeDateInterval(anchor, "2weeks", 1).map(api.formatDate),
+    ["2024-03-18", "2024-03-31"]
+  );
+  assert.deepEqual(
+    api.computeDateInterval(anchor, "3days", 1).map(api.formatDate),
+    ["2024-03-20", "2024-03-22"]
+  );
+  assert.deepEqual(
+    api.computeDateInterval(anchor, "day", 1).map(api.formatDate),
+    ["2024-03-20", "2024-03-20"]
+  );
+});
+
+test("moves the calendar one interval at a time", () => {
+  const anchor = new Date(2024, 0, 31);
+
+  assert.strictEqual(api.formatDate(api.addInterval(anchor, "week")), "2024-02-07");
+  assert.strictEqual(
+    api.formatDate(api.subtractInterval(anchor, "2weeks")),
+    "2024-01-17"
+  );
+  // A month after the 31st is the end of the next month, not the one after.
+  assert.strictEqual(api.formatDate(api.addInterval(anchor, "month")), "2024-02-29");
+});
+
+test("groups records by the day of their date field", () => {
+  const grouped = api.groupRecordsByDate(
+    [
+      { id: "a.md", values: { due: api.parseDate("2024-03-17T09:30") } },
+      { id: "b.md", values: { due: api.parseDate("2024-03-17") } },
+      { id: "c.md", values: { due: "2024-03-17" } },
+      { id: "d.md", values: {} },
+    ],
+    "due"
+  );
+
+  assert.deepEqual(Object.keys(grouped), ["2024-03-17"]);
+  assert.deepEqual(
+    grouped["2024-03-17"].map((record) => record.id),
+    ["a.md", "b.md"]
   );
 });
 

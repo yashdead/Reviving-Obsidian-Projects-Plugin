@@ -1816,3 +1816,165 @@
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+
+.projects--calendar-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.projects--calendar-options {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.projects--calendar-navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.projects--calendar-title {
+  margin: 0;
+  font-size: var(--font-ui-large);
+  flex: 1;
+}
+
+.projects--calendar-options--right {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.projects--calendar-option {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.projects--calendar-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.projects--calendar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.projects--calendar--week-header {
+  display: flex;
+}
+
+.projects--calendar--weekday {
+  border-right: 1px solid var(--background-modifier-border);
+  padding: 4px 4px 0;
+  text-align: center;
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.projects--calendar--week {
+  display: flex;
+  border-bottom: 1px solid var(--background-modifier-border);
+  min-height: 100px;
+}
+
+.projects--calendar--week:last-child {
+  border-bottom: 0;
+}
+
+.projects--calendar--day {
+  border-right: 1px solid var(--background-modifier-border);
+  padding: 4px;
+  font-size: var(--font-ui-small);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.projects--calendar--day:last-child,
+.projects--calendar--weekday:last-child {
+  border-right: 0;
+}
+
+.projects--calendar--day.weekend,
+.projects--calendar--weekday.weekend {
+  background-color: var(--background-primary-alt);
+}
+
+.projects--calendar--day.is-drop-target {
+  background-color: hsla(var(--interactive-accent-hsl), 0.3);
+}
+
+.projects--calendar--date {
+  height: 24px;
+  line-height: 24px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 50px;
+  width: max-content;
+  min-width: 24px;
+  text-align: center;
+  display: inline-block;
+  align-self: center;
+}
+
+.projects--calendar--date.today {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.projects--calendar--events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+}
+
+.projects--calendar--event {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0.2em 0.4em;
+  font-size: var(--font-ui-smaller);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.projects--calendar--event-color {
+  height: 100%;
+  min-width: 5px;
+  border-radius: 9999px;
+}
+
+.projects--calendar--event-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.projects--calendar--event-checkbox {
+  margin: 0;
+}
+
+/* A checkbox for a note without a value only shows on hover. */
+.projects--calendar--event .projects--on-hover {
+  visibility: hidden;
+}
+
+.projects--calendar--event:hover .projects--on-hover {
+  visibility: visible;
+}

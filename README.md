@@ -18,9 +18,12 @@ an existing vault keeps its projects, views, filters, sorts and colors.
 - The board view: grouping by a field, dragging cards between and inside
   columns, adding, renaming, pinning, collapsing and deleting columns,
   checkboxes, custom card headers and the order sync field.
+- The calendar view: month, two week, week, three day and day intervals,
+  dragging notes to another day, checkboxes, colours and creating notes on a
+  day.
 - Creating notes from templates, and project/view management from the toolbar.
 
-Calendar, gallery and the tech tree view are being added one at a time.
+Gallery and the tech tree view are being added one at a time.
 
 ## Layout
 
@@ -32,6 +35,7 @@ src/settings/            settings shape, migrations, settings store
 src/app/                 the view that hosts a project: toolbar, dialogs, wiring
 src/views/table/         the table view
 src/views/board/         the board view
+src/views/calendar/      the calendar view
 tests/run.js             tests for the parts that don't need Obsidian
 ```
 
